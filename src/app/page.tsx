@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { AgentChat } from "@/components/AgentChat";
 import { MicButton } from "@/components/Voice";
 import { Interview } from "@/components/Interview";
-import { Mic, Target } from "lucide-react";
+import { ResumeLab } from "@/components/ResumeLab";
+import { FileText, Mic, Target } from "lucide-react";
 import { RealityPanel, RealitySkeleton } from "@/components/RealityPanel";
 import { Card, Chip, lpa, Ring } from "@/components/ui";
 import { SAMPLE_RESUME } from "@/lib/sample";
@@ -50,7 +51,12 @@ export default function Home() {
   const [newSkill, setNewSkill] = useState("");
   const [previews, setPreviews] = useState<Record<number, RealityCheck>>({});
   const [sortBy, setSortBy] = useState<"fit" | "odds">("fit");
-  const [tab, setTab] = useState<"odds" | "interview">("odds");
+  const [tab, setTabState] = useState<"odds" | "resume" | "interview">("odds");
+  const [visited, setVisited] = useState<Record<string, boolean>>({ odds: true });
+  const setTab = (t: "odds" | "resume" | "interview") => {
+    setTabState(t);
+    setVisited((v) => ({ ...v, [t]: true }));
+  };
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -210,6 +216,8 @@ export default function Home() {
                 setProfile(null);
                 setJobs(null);
                 setSelected(null);
+                setTabState("odds");
+                setVisited({ odds: true });
               }}
               className="rounded-full border border-line px-3 py-1 hover:border-accent"
             >
@@ -243,6 +251,7 @@ export default function Home() {
             {(
               [
                 ["odds", "My odds", Target],
+                ["resume", "Résumé lab", FileText],
                 ["interview", "Mock interview", Mic],
               ] as const
             ).map(([k, label, Icon]) => (
@@ -260,16 +269,30 @@ export default function Home() {
               </button>
             ))}
           </nav>
-          {tab === "interview" ? (
-            <Interview
-              profile={profile}
-              resumeText={text}
-              jobs={jobs ?? []}
-              defaultJobId={selected}
-              voice={!!status?.voice?.configured}
-            />
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]">
+          {/* tabs stay mounted once opened, so an analysis or an interview in progress survives switching */}
+          {visited.resume && (
+            <div hidden={tab !== "resume"}>
+              <ResumeLab
+                profile={profile}
+                text={text}
+                jobs={jobs ?? []}
+                targetTitle={jobs?.find((j) => j.id === selected)?.title}
+              />
+            </div>
+          )}
+          {visited.interview && (
+            <div hidden={tab !== "interview"}>
+              <Interview
+                profile={profile}
+                resumeText={text}
+                jobs={jobs ?? []}
+                defaultJobId={selected}
+                voice={!!status?.voice?.configured}
+              />
+            </div>
+          )}
+          {(
+            <div hidden={tab !== "odds"} className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]">
               {/* Left: profile + jobs */}
               <div className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto scroll-thin lg:pr-1">
                 <Card
