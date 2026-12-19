@@ -6,10 +6,34 @@ import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { Assistant } from "@/components/Assistant";
 import { RankToggle } from "@/components/RankToggle";
 import { AuthScreen, Logo } from "@/components/Auth";
-import { AccountDialogs, AccountMenu, type AccountView, Modal } from "@/components/Account";
+import {
+  AccountDialogs,
+  AccountMenu,
+  type AccountView,
+  Modal,
+} from "@/components/Account";
 import { MotionConfig } from "motion/react";
-import { ArrowRight, Check, CheckCircle2, FileText, History, Home as HomeIcon, Loader2, Mic, Target, Upload, X } from "lucide-react";
-import { api, type Application, fmtDate, type SavedResumeMeta, UNAUTHORIZED_EVENT, type User } from "@/lib/client";
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  FileText,
+  History,
+  Home as HomeIcon,
+  Loader2,
+  Mic,
+  Target,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  api,
+  type Application,
+  fmtDate,
+  type SavedResumeMeta,
+  UNAUTHORIZED_EVENT,
+  type User,
+} from "@/lib/client";
 import { RealityPanel, RealitySkeleton } from "@/components/RealityPanel";
 import { Card, Chip, lpa, Ring } from "@/components/ui";
 import { SAMPLE_RESUME } from "@/lib/sample";
@@ -17,9 +41,17 @@ import type { MatchedJob, Profile, RealityCheck } from "@/lib/types";
 
 // Heavy, secondary screens load on first use so the first paint and tab switches stay light.
 const Loading = () => <div className="skeleton h-64" />;
-const ResumeLab = dynamic(() => import("@/components/ResumeLab").then((m) => m.ResumeLab), { loading: Loading });
-const Interview = dynamic(() => import("@/components/Interview").then((m) => m.Interview), { loading: Loading });
-const ReferralDialog = dynamic(() => import("@/components/Referral").then((m) => m.ReferralDialog));
+const ResumeLab = dynamic(
+  () => import("@/components/ResumeLab").then((m) => m.ResumeLab),
+  { loading: Loading },
+);
+const Interview = dynamic(
+  () => import("@/components/Interview").then((m) => m.Interview),
+  { loading: Loading },
+);
+const ReferralDialog = dynamic(() =>
+  import("@/components/Referral").then((m) => m.ReferralDialog),
+);
 
 type Status = {
   mcp: { ok: boolean; tools?: number; error?: string };
@@ -60,14 +92,22 @@ export default function Page() {
   if (user === undefined)
     return (
       <div className="grid min-h-screen place-items-center">
-        <Loader2 className="h-6 w-6 animate-spin text-accent" aria-label="Loading" />
+        <Loader2
+          className="h-6 w-6 animate-spin text-accent"
+          aria-label="Loading"
+        />
       </div>
     );
   return (
     <MotionConfig reducedMotion="user">
       {user ? (
         // keyed by user: switching accounts starts from a clean slate (no data leaks between users)
-        <Workspace key={user.id} user={user} setUser={setUser} onSignedOut={() => setUser(null)} />
+        <Workspace
+          key={user.id}
+          user={user}
+          setUser={setUser}
+          onSignedOut={() => setUser(null)}
+        />
       ) : (
         <AuthScreen
           notice={notice}
@@ -81,7 +121,15 @@ export default function Page() {
   );
 }
 
-function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: User) => void; onSignedOut: () => void }) {
+function Workspace({
+  user,
+  setUser,
+  onSignedOut,
+}: {
+  user: User;
+  setUser: (u: User) => void;
+  onSignedOut: () => void;
+}) {
   const [status, setStatus] = useState<Status | null>(null);
   const [text, setText] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -149,7 +197,14 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
     setError(null);
     setPhase("Loading your saved résumé…");
     try {
-      const { resume } = await api<{ resume: { text: string; profile: Profile; filename: string; source: ResumeMeta["source"] } }>(`/api/resumes/${id}`);
+      const { resume } = await api<{
+        resume: {
+          text: string;
+          profile: Profile;
+          filename: string;
+          source: ResumeMeta["source"];
+        };
+      }>(`/api/resumes/${id}`);
       setText(resume.text);
       setMeta({ filename: resume.filename, source: resume.source });
       setProfile(resume.profile);
@@ -164,9 +219,17 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
     }
   }
 
+  /** Removes one saved résumé: the list updates at once, and is restored if the server refuses. */
   async function deleteSaved(id: string) {
-    await api(`/api/resumes/${id}`, { method: "DELETE" }).catch(() => {});
-    refreshSaved();
+    const before = saved;
+    setError(null);
+    setSaved((list) => list?.filter((r) => r.id !== id) ?? list);
+    try {
+      await api(`/api/resumes/${id}`, { method: "DELETE" });
+    } catch (e) {
+      setSaved(before);
+      setError(`Couldn't remove that résumé: ${(e as Error).message}`);
+    }
   }
 
   useEffect(() => {
@@ -188,12 +251,20 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
     setSelected(null);
     try {
       setPhase("Reading your résumé and mapping your skills…");
-      const p = await post<{ profile: Profile; via: "ai" | "heuristic" }>("/api/profile", { text });
+      const p = await post<{ profile: Profile; via: "ai" | "heuristic" }>(
+        "/api/profile",
+        { text },
+      );
       setProfile(p.profile);
       setVia(p.via);
       // save for next time (same text → same entry, just refreshed)
       api("/api/resumes", {
-        body: { filename: meta?.filename ?? "Pasted résumé", source: meta?.source ?? "paste", text, profile: p.profile },
+        body: {
+          filename: meta?.filename ?? "Pasted résumé",
+          source: meta?.source ?? "paste",
+          text,
+          profile: p.profile,
+        },
       })
         .then(refreshSaved)
         .catch(() => {});
@@ -209,9 +280,7 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
 
   async function rematch(p: Profile) {
     setError(null);
-    setPhase(
-      `Searching live jobs for ${p.skills.slice(0, 3).join(", ")}…`,
-    );
+    setPhase(`Searching live jobs for ${p.skills.slice(0, 3).join(", ")}…`);
     try {
       const r = await post<{
         jobs: MatchedJob[];
@@ -282,7 +351,12 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
     <>
       <div className="mx-auto w-full max-w-[1600px] px-4 py-5 md:px-6">
         <header className="mb-5 flex flex-wrap items-center gap-3">
-          <button onClick={goHome} className="rounded-xl" title="FairShot home" aria-label="FairShot home">
+          <button
+            onClick={goHome}
+            className="rounded-xl"
+            title="FairShot home"
+            aria-label="FairShot home"
+          >
             <Logo />
           </button>
           <div className="ml-auto flex items-center gap-2 text-sm">
@@ -309,6 +383,7 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
             saved={saved}
             onGo={() => analyse()}
             onUseSaved={useSaved}
+            onRemoveSaved={deleteSaved}
             onSpoken={(t) => setText((prev) => appendParagraph(prev, t))}
             voice={!!status?.voice?.configured}
             dataset={status?.dataset ?? null}
@@ -449,7 +524,8 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
                     </p>
                   )}
                   <p className="px-1 text-xs text-muted">
-                    {phase ?? `Top ${jobs?.length ?? 0} of ${searched} live jobs`}
+                    {phase ??
+                      `Top ${jobs?.length ?? 0} of ${searched} live jobs`}
                   </p>
                   <RankToggle value={sortBy} onChange={setSortBy} />
                   <div className="space-y-2">
@@ -521,7 +597,6 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
                     </Card>
                   )}
                 </div>
-
               </div>
             }
           </>
@@ -542,7 +617,12 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
         onDeleteSaved={deleteSaved}
       />
       {referralFor != null && profile && (
-        <ReferralDialog jobId={referralFor} profile={profile} resumeText={text} onClose={() => setReferralFor(null)} />
+        <ReferralDialog
+          jobId={referralFor}
+          profile={profile}
+          resumeText={text}
+          onClose={() => setReferralFor(null)}
+        />
       )}
       {applyFor && (
         <ApplyDialog
@@ -550,7 +630,9 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
           fit={jobs?.find((j) => j.id === applyFor.job.id)?.fit ?? null}
           onClose={() => setApplyFor(null)}
           onApplied={(a) => {
-            setApplications((list) => (list.some((x) => x.jobId === a.jobId) ? list : [a, ...list]));
+            setApplications((list) =>
+              list.some((x) => x.jobId === a.jobId) ? list : [a, ...list],
+            );
             setApplyFor(null);
           }}
         />
@@ -560,7 +642,17 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
 }
 
 /** Honest application flow: the job data has no employer endpoint, so FairShot records it in your tracker. */
-function ApplyDialog({ r, fit, onClose, onApplied }: { r: RealityCheck; fit: number | null; onClose: () => void; onApplied: (a: Application) => void }) {
+function ApplyDialog({
+  r,
+  fit,
+  onClose,
+  onApplied,
+}: {
+  r: RealityCheck;
+  fit: number | null;
+  onClose: () => void;
+  onApplied: (a: Application) => void;
+}) {
   const [note, setNote] = useState(r.verdict?.pitch ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -569,7 +661,9 @@ function ApplyDialog({ r, fit, onClose, onApplied }: { r: RealityCheck; fit: num
       <p className="font-semibold">{r.job.title}</p>
       <p className="text-sm text-muted">{r.job.company}</p>
       <label className="mt-4 block">
-        <span className="mb-1 block text-xs font-medium text-muted">Your application note</span>
+        <span className="mb-1 block text-xs font-medium text-muted">
+          Your application note
+        </span>
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -579,11 +673,16 @@ function ApplyDialog({ r, fit, onClose, onApplied }: { r: RealityCheck; fit: num
         />
       </label>
       <p className="mt-3 rounded-xl bg-panel-2 p-3 text-xs text-muted">
-        This job listing has no online apply link, so nothing is sent to the employer. FairShot saves the application and your note to <b className="text-foreground">My applications</b>.
+        This job listing has no online apply link, so nothing is sent to the
+        employer. FairShot saves the application and your note to{" "}
+        <b className="text-foreground">My applications</b>.
       </p>
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       <div className="mt-5 flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-muted hover:text-foreground">
+        <button
+          onClick={onClose}
+          className="rounded-xl px-4 py-2 text-sm text-muted hover:text-foreground"
+        >
           Cancel
         </button>
         <button
@@ -592,9 +691,18 @@ function ApplyDialog({ r, fit, onClose, onApplied }: { r: RealityCheck; fit: num
             setBusy(true);
             setErr(null);
             try {
-              const { application } = await api<{ application: Application }>("/api/applications", {
-                body: { jobId: r.job.id, title: r.job.title, company: r.job.company, fit, note },
-              });
+              const { application } = await api<{ application: Application }>(
+                "/api/applications",
+                {
+                  body: {
+                    jobId: r.job.id,
+                    title: r.job.title,
+                    company: r.job.company,
+                    fit,
+                    note,
+                  },
+                },
+              );
               onApplied(application);
             } catch (e) {
               setErr((e as Error).message);
@@ -603,7 +711,8 @@ function ApplyDialog({ r, fit, onClose, onApplied }: { r: RealityCheck; fit: num
           }}
           className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60"
         >
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply &amp; track
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply &amp;
+          track
         </button>
       </div>
     </Modal>
@@ -841,7 +950,10 @@ function JobCard({
         )}
       </div>
       {applied && (
-        <span className="shrink-0 rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold text-good" title="You applied to this job">
+        <span
+          className="shrink-0 rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold text-good"
+          title="You applied to this job"
+        >
           Applied ✓
         </span>
       )}
@@ -874,22 +986,32 @@ async function prepareUpload(file: File): Promise<File> {
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
     canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.88));
+    const blob = await new Promise<Blob | null>((r) =>
+      canvas.toBlob(r, "image/jpeg", 0.88),
+    );
     if (!blob) return file;
-    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", {
+      type: "image/jpeg",
+    });
   } catch {
     return file; // the server still validates and reports a clear error
   }
 }
 
-const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
-const isImage = (f: File) => /^image\/(jpe?g|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+const isPdf = (f: File) =>
+  f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+const isImage = (f: File) =>
+  /^image\/(jpe?g|png|webp)$/.test(f.type) ||
+  /\.(jpe?g|png|webp)$/i.test(f.name);
 
 const ACCEPT =
   ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
 const MAX_MB = 8;
 
-export type ResumeMeta = { filename: string; source: "pdf" | "image" | "text" | "paste" | "voice" };
+export type ResumeMeta = {
+  filename: string;
+  source: "pdf" | "image" | "text" | "paste" | "voice";
+};
 
 function Landing({
   user,
@@ -900,6 +1022,7 @@ function Landing({
   saved,
   onGo,
   onUseSaved,
+  onRemoveSaved,
   onSpoken,
   voice,
   dataset,
@@ -915,6 +1038,7 @@ function Landing({
   saved: SavedResumeMeta[] | null;
   onGo: () => void;
   onUseSaved: (id: string) => void;
+  onRemoveSaved: (id: string) => void;
   onSpoken: (t: string) => void;
   voice: boolean;
   phase: string | null;
@@ -928,7 +1052,8 @@ function Landing({
   const shown = live != null ? appendParagraph(text, live) : text;
   const inputRef = useRef<HTMLInputElement>(null);
   const locked = !!phase || !!reading;
-  const chosen = pick ?? saved?.[0]?.id ?? null;
+  // the chosen résumé must still exist (it may have just been removed); otherwise use the newest
+  const chosen = (pick && saved?.some((r) => r.id === pick) ? pick : saved?.[0]?.id) ?? null;
 
   /** Step 1: validate + read the file. Nothing is analysed until the user presses Check my odds. */
   async function upload(f?: File | null) {
@@ -942,14 +1067,20 @@ function Landing({
       );
     if (f.size === 0) return setFileErr("That file is empty.");
     if (isPdf(f) && f.size > 4 * 1024 * 1024)
-      return setFileErr("PDF is larger than 4 MB. Export a smaller copy (text PDFs are usually < 500 KB).");
-    if (f.size > MAX_MB * 1024 * 1024) return setFileErr(`File is larger than ${MAX_MB} MB.`);
+      return setFileErr(
+        "PDF is larger than 4 MB. Export a smaller copy (text PDFs are usually < 500 KB).",
+      );
+    if (f.size > MAX_MB * 1024 * 1024)
+      return setFileErr(`File is larger than ${MAX_MB} MB.`);
     setReading(f.name);
     try {
       const up = await prepareUpload(f);
       const form = new FormData();
       form.append("file", up, up.name);
-      const r = await api<{ text: string; source: "pdf" | "image" | "text" }>("/api/resume/extract", { form });
+      const r = await api<{ text: string; source: "pdf" | "image" | "text" }>(
+        "/api/resume/extract",
+        { form },
+      );
       setText(r.text);
       setMeta({ filename: f.name, source: r.source });
     } catch (e) {
@@ -962,38 +1093,69 @@ function Landing({
   return (
     <div className="mx-auto max-w-3xl py-4 rise">
       <h2 className="text-center text-3xl font-bold leading-tight md:text-4xl">
-        Hi {user.firstName}, <span className="text-accent">let&apos;s see your real odds.</span>
+        Hi {user.firstName},{" "}
+        <span className="text-accent">let&apos;s see your real odds.</span>
       </h2>
       <p className="mx-auto mt-3 max-w-md text-center text-sm text-muted">
         Fit, rank, reply odds and fair pay on every matching job.
       </p>
 
       {saved && saved.length > 0 && (
-        <section className="mt-8 rounded-3xl border border-line bg-panel p-4" aria-label="Saved résumés">
+        <section
+          className="mt-8 rounded-3xl border border-line bg-panel p-4"
+          aria-label="Saved résumés"
+        >
           <div className="mb-3 flex items-center gap-2">
             <History className="h-4 w-4 text-muted" />
             <p className="text-sm font-semibold">Your saved résumés</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Choose a saved résumé">
+          <div
+            className="grid gap-2 sm:grid-cols-2"
+            role="radiogroup"
+            aria-label="Choose a saved résumé"
+          >
             {saved.slice(0, 4).map((r) => (
-              <button
-                key={r.id}
-                role="radio"
-                aria-checked={chosen === r.id}
-                onClick={() => setPick(r.id)}
-                disabled={locked}
-                className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition ${chosen === r.id ? "border-accent bg-accent/10" : "border-line bg-panel-2 hover:border-accent/50"}`}
-              >
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${chosen === r.id ? "bg-accent text-on-accent" : "bg-panel text-muted"}`}>
-                  {chosen === r.id ? <Check className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{r.filename}</span>
-                  <span className="block truncate text-[11px] text-muted">
-                    {fmtDate(r.savedAt)} · {r.profile.skills.length} skills
+              <div key={r.id} className="group relative">
+                <button
+                  role="radio"
+                  aria-checked={chosen === r.id}
+                  onClick={() => setPick(r.id)}
+                  disabled={locked}
+                  className={`flex w-full items-center gap-3 rounded-2xl border p-3 pr-9 text-left transition ${chosen === r.id ? "border-accent bg-accent/10" : "border-line bg-panel-2 hover:border-accent/50"}`}
+                >
+                  <span
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${chosen === r.id ? "bg-accent text-on-accent" : "bg-panel text-muted"}`}
+                  >
+                    {chosen === r.id ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      <FileText className="h-4 w-4" />
+                    )}
                   </span>
-                </span>
-              </button>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {r.filename}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {fmtDate(r.savedAt)} · {r.profile.skills.length} skills
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    ev.stopPropagation(); // never selects the card underneath
+                    if (pick === r.id) setPick(null); // removed the selected one: fall back to the newest remaining
+                    onRemoveSaved(r.id);
+                  }}
+                  disabled={locked}
+                  aria-label={`Remove saved résumé ${r.filename}`}
+                  title="Remove saved resume"
+                  className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-muted transition hover:bg-bad/10 hover:text-bad focus-visible:opacity-100 disabled:opacity-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             ))}
           </div>
           <div className="mt-3 flex justify-end">
@@ -1021,10 +1183,18 @@ function Landing({
           upload(e.dataTransfer.files?.[0]);
         }}
       >
-        {saved && saved.length > 0 && <p className="px-1 pb-2 text-xs font-medium uppercase tracking-wider text-muted">Or use a new résumé</p>}
+        {saved && saved.length > 0 && (
+          <p className="px-1 pb-2 text-xs font-medium uppercase tracking-wider text-muted">
+            Or use a new résumé
+          </p>
+        )}
         {(meta || reading) && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-panel-2 px-3 py-2 text-sm">
-            {reading ? <Loader2 className="h-4 w-4 animate-spin text-accent" /> : <CheckCircle2 className="h-4 w-4 text-good" />}
+            {reading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 text-good" />
+            )}
             <span className="min-w-0 flex-1 truncate">
               <b className="font-medium">{reading ?? meta?.filename}</b>
               <span className="text-muted">
@@ -1089,7 +1259,8 @@ function Landing({
             disabled={locked}
             onTranscript={(t) => {
               onSpoken(t);
-              if (!meta) setMeta({ filename: "Spoken introduction", source: "voice" });
+              if (!meta)
+                setMeta({ filename: "Spoken introduction", source: "voice" });
             }}
             onLive={setLive}
             onError={setFileErr}
@@ -1097,7 +1268,10 @@ function Landing({
           <button
             onClick={() => {
               setText(SAMPLE_RESUME);
-              setMeta({ filename: "Sample persona (Aarav Menon)", source: "paste" });
+              setMeta({
+                filename: "Sample persona (Aarav Menon)",
+                source: "paste",
+              });
             }}
             disabled={locked}
             title="Fill in a fictional sample résumé to try FairShot"
@@ -1108,30 +1282,50 @@ function Landing({
           <button
             onClick={onGo}
             disabled={locked || live != null || text.trim().length < 30}
-            title={text.trim().length < 30 ? "Add your résumé first" : "Match you against live jobs"}
+            title={
+              text.trim().length < 30
+                ? "Add your résumé first"
+                : "Match you against live jobs"
+            }
             className="ml-auto inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2 text-sm font-semibold text-on-accent transition hover:brightness-110 disabled:opacity-40"
           >
             {phase ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {phase ? "Working…" : "Check my odds"} {!phase && <ArrowRight className="h-4 w-4" />}
+            {phase ? "Working…" : "Check my odds"}{" "}
+            {!phase && <ArrowRight className="h-4 w-4" />}
           </button>
         </div>
         {phase && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-muted" aria-live="polite">
+          <p
+            className="mt-3 flex items-center gap-2 text-sm text-muted"
+            aria-live="polite"
+          >
             <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
             {phase}
           </p>
         )}
         {(fileErr || error) && (
-          <p className="mt-3 rounded-xl border border-bad/40 bg-bad/10 p-2 text-sm text-bad" role="alert">
+          <p
+            className="mt-3 rounded-xl border border-bad/40 bg-bad/10 p-2 text-sm text-bad"
+            role="alert"
+          >
             {fileErr || error}
           </p>
         )}
       </div>
       {dataset && (
         <p className="mt-5 text-center text-xs text-muted">
-          <b className="text-foreground">{dataset.jobs.toLocaleString("en-IN")}</b> live jobs ·{" "}
-          <b className="text-foreground">{dataset.applications.toLocaleString("en-IN")}</b> real applications with recruiter outcomes ·{" "}
-          <b className="text-foreground">{dataset.companies.toLocaleString("en-IN")}</b> hiring companies
+          <b className="text-foreground">
+            {dataset.jobs.toLocaleString("en-IN")}
+          </b>{" "}
+          live jobs ·{" "}
+          <b className="text-foreground">
+            {dataset.applications.toLocaleString("en-IN")}
+          </b>{" "}
+          real applications with recruiter outcomes ·{" "}
+          <b className="text-foreground">
+            {dataset.companies.toLocaleString("en-IN")}
+          </b>{" "}
+          hiring companies
         </p>
       )}
     </div>
