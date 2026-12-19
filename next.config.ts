@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // pdf-parse reads its bundled pdf.js at runtime; keep it out of the server bundle
+  serverExternalPackages: ["pdf-parse"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

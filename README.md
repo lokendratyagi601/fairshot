@@ -18,7 +18,7 @@ Job search today = send a PDF into a portal, then silence. You never know:
 
 | Step | What you see | Where the data comes from (hirist MCP) |
 |---|---|---|
-| **1. Paste résumé** | A structured profile: skills, years, city, expected CTC | LLM extraction → skills normalised to hirist's exact skill names via `list_reference_data` |
+| **1. Paste or upload résumé** (PDF, JPG, PNG, WebP; drag and drop) | A structured profile: skills, years, city, expected CTC | PDF text via `pdf-parse`, images transcribed by the vision model, then LLM extraction → skills normalised to hirist's exact skill names via `list_reference_data` |
 | **2. Jobs that fit** | ~30 active jobs ranked by a 0–100 fit score, with the reasons | Several targeted `search_jobs` calls, scored with hirist's own `match_jobs_to_candidate` formula (skills 45 / exp 20 / location 15 / pay 12 / role 8) |
 | **3. Reality Check** (per job) | **Recruiter score**: how a recruiter's screen ranks you | `get_job` + hirist's `match_candidates_to_job` formula (skills 35 / must-haves 20 / exp 20 / location 13 / pay 12) |
 | | **You vs real applicants**: your rank among the actual applicant pool, with each (anonymised) applicant coloured by what the recruiter did | `match_candidates_to_job(only_applicants=true)` |
@@ -103,10 +103,13 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelco
 | AI verdict | ✅ grounded in the numbers, ~12 s. Fixed: Divyam counts reasoning tokens toward `max_tokens`, so the budget was raised to 4000 (was truncating) |
 | Agent ("Which companies hiring for my stack actually reply?") | ✅ chose `describe_schema` + `run_sql` on its own and returned a reply-rate table, ~35–60 s |
 | Browser console during the full AI flow | ✅ no errors |
+| Résumé upload: text PDF / JPG / scanned PDF / .docx | ✅ PDF ~6 s · ✅ JPG ~15 s (vision) · ✅ scanned PDF → clear "upload as JPG" message · ✅ unsupported type rejected |
 
 Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 
 ## Known limitations
+
+- Scanned (image-only) PDFs aren't OCR'd. Upload them as JPG/PNG instead, and the vision model reads them.
 
 - The agent can take 30–60 s on broad questions (multiple tool rounds). The live tool trace keeps it transparent.
 

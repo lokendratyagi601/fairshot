@@ -38,20 +38,37 @@ export default function Home() {
       .catch(() => setStatus(null));
   }, []);
 
-  async function analyse() {
+  async function analyse(file?: File) {
     setError(null);
     setJobs(null);
     setChecks({});
     setSelected(null);
     try {
-      setPhase("Reading your résumé and mapping skills to hirist's vocabulary…");
-      const p = await post<{ profile: Profile; via: "ai" | "heuristic" }>("/api/profile", { text });
+      let p: { profile: Profile; via: "ai" | "heuristic"; text?: string };
+      if (file) {
+        setPhase(
+          /\.pdf$/i.test(file.name) || file.type === "application/pdf"
+            ? `Reading ${file.name}…`
+            : `Reading ${file.name} with AI vision (≈15 s)…`,
+        );
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/profile", { method: "POST", body: fd });
+        const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+        if (!res.ok || data.error) throw new Error(data.error ?? `HTTP ${res.status}`);
+        p = data;
+        if (p.text) setText(p.text); // show what we read, so the user can check / edit it
+      } else {
+        setPhase("Reading your résumé and mapping skills to hirist's vocabulary…");
+        p = await post("/api/profile", { text });
+      }
       setProfile(p.profile);
       setVia(p.via);
       await rematch(p.profile);
     } catch (e) {
       setError((e as Error).message);
       setPhase(null);
+      setProfile(null);
     }
   }
 
@@ -133,7 +150,7 @@ export default function Home() {
       </header>
 
       {!profile || (!jobs && phase) ? (
-        <Landing text={text} setText={setText} onGo={analyse} phase={phase} error={error} />
+        <Landing text={text} setText={setText} onGo={() => analyse()} onFile={(f) => analyse(f)} phase={phase} error={error} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]">
           {/* Left: profile + jobs */}
@@ -358,7 +375,34 @@ function JobCard({
   );
 }
 
-function Landing({ text, setText, onGo, phase, error }: { text: string; setText: (s: string) => void; onGo: () => void; phase: string | null; error: string | null }) {
+const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+const MAX_MB = 8;
+
+function Landing({
+  text,
+  setText,
+  onGo,
+  onFile,
+  phase,
+  error,
+}: {
+  text: string;
+  setText: (s: string) => void;
+  onGo: () => void;
+  onFile: (f: File) => void;
+  phase: string | null;
+  error: string | null;
+}) {
+  const [drag, setDrag] = useState(false);
+  const [fileErr, setFileErr] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pick = (f?: File | null) => {
+    setFileErr(null);
+    if (!f) return;
+    if (!/\.(pdf|jpe?g|png|webp)$/i.test(f.name)) return setFileErr("Upload a PDF, JPG, PNG or WebP file.");
+    if (f.size > MAX_MB * 1024 * 1024) return setFileErr(`File is larger than ${MAX_MB} MB.`);
+    onFile(f);
+  };
   return (
     <div className="mx-auto max-w-3xl py-6 rise">
       <h2 className="text-center text-3xl font-bold leading-tight md:text-5xl">
@@ -367,24 +411,54 @@ function Landing({ text, setText, onGo, phase, error }: { text: string; setText:
         <span className="text-accent">See your real odds.</span>
       </h2>
       <p className="mx-auto mt-4 max-w-xl text-center text-muted">
-        Paste your résumé. FairShot scores you the way hirist ranks real applicants, shows where you&apos;d stand in the actual applicant pool,
+        Paste or upload your résumé (PDF, JPG). FairShot scores you the way hirist ranks real applicants, shows where you&apos;d stand in the actual applicant pool,
         whether the company ever replies, and whether the pay is honest.
       </p>
-      <div className="mt-8 rounded-2xl border border-line bg-panel p-3">
+      <div
+        className={`mt-8 rounded-2xl border bg-panel p-3 transition ${drag ? "border-accent ring-2 ring-accent/40" : "border-line"}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!phase) setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          if (!phase) pick(e.dataTransfer.files?.[0]);
+        }}
+      >
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={10}
-          placeholder="Paste your résumé, LinkedIn 'About', or just describe yourself: experience, stack, city, expected CTC…"
+          placeholder="Paste your résumé, upload a PDF / JPG, or just describe yourself: experience, stack, city, expected CTC…"
           className="w-full resize-y rounded-xl bg-panel-2 p-3 text-sm outline-none focus:ring-1 focus:ring-accent"
           aria-label="Your résumé"
           disabled={!!phase}
         />
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => inputRef.current?.click()}
+            disabled={!!phase}
+            className="rounded-lg border border-accent/60 bg-accent/10 px-3 py-2 text-sm text-accent hover:bg-accent/20 disabled:opacity-50"
+          >
+            ⬆ Upload PDF / JPG
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept={ACCEPT}
+            className="hidden"
+            aria-label="Upload résumé file"
+            onChange={(e) => {
+              pick(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
           <button onClick={() => setText(SAMPLE_RESUME)} disabled={!!phase} className="rounded-lg border border-line px-3 py-2 text-sm hover:border-accent">
             Use a sample persona
           </button>
-          <span className="text-xs text-muted">Not stored. Only aggregate, anonymised applicant data is shown.</span>
+          <span className="text-xs text-muted">or drop a file here · not stored</span>
           <button
             onClick={onGo}
             disabled={!!phase || text.trim().length < 30}
@@ -399,7 +473,7 @@ function Landing({ text, setText, onGo, phase, error }: { text: string; setText:
             {phase}
           </p>
         )}
-        {error && <p className="mt-3 rounded-lg border border-bad/40 bg-bad/10 p-2 text-sm text-bad">{error}</p>}
+        {(fileErr || error) && <p className="mt-3 rounded-lg border border-bad/40 bg-bad/10 p-2 text-sm text-bad">{fileErr || error}</p>}
       </div>
       <div className="mt-8 grid gap-3 md:grid-cols-4">
         {[

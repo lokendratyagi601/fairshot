@@ -12,6 +12,7 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "next": "16.5.3",
     "openai": "^6.49.0",
+    "pdf-parse": "^1.1.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pdf-parse": "^1.1.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
