@@ -166,17 +166,26 @@ async function verdict(profile: Profile, r: RealityCheck): Promise<Verdict> {
       missingMustHaves: r.you.missingMust,
       missingNiceToHaves: r.you.missingNice,
       applicantPool: { scored: r.pool.size, totalApplications: r.pool.total, youBeatShare: r.pool.percentile, rank: r.pool.rank, avgScoreOfShortlisted: r.pool.advancedAvgScore, skillsOfShortlisted: r.pool.advancedSkills },
-      jobFunnel: r.job_funnel,
-      companyFunnel: r.company_funnel,
-      pay: r.pay,
+      thisJobFunnel: { ...r.job_funnel, note: "shares of this job's applications by recruiter action; silent = no action yet" },
+      companyFunnel: { ...r.company_funnel, note: "same, across all of this company's jobs" },
+      marketForSkill: {
+        note: "hirist-wide market data for the job's key skill — NOT this job's funnel",
+        skill: r.pay.skill,
+        avgMaxSalaryOfJobsLpa: r.pay.market_avg_max,
+        candidatesMedianExpectedLpa: r.pay.supply_median_expected,
+        candidatesP75ExpectedLpa: r.pay.supply_p75_expected,
+        candidatesPerActiveJob: r.pay.candidates_per_active_job,
+      },
+      thisJobPayBandLpa: [r.pay.job_min, r.pay.job_max],
     };
     const v = await llmJson<Omit<Verdict, "ai">>(
       `You are FairShot, a blunt, kind career analyst for Indian techies. Using ONLY the facts given (real hirist data), decide whether this person should apply.
+Attribute every number to the right source (this job, this company, or the market for the skill). Never invent skills or experience the candidate didn't list.
 Return {"call": "Apply now"|"Stretch"|"Skip", "headline": string (<=12 words), "why": string[] (3 bullets, each cites a specific number from the facts),
 "gaps": string[] (max 4 concrete things to fix or learn, most important first), "pitch": string (a 2-3 sentence application note in first person that leads with
 the candidate's most distinctive, job-relevant strength — no clichés like "passionate", no invented facts)}.`,
       JSON.stringify(facts),
-      900,
+      4000,
     );
     if (!["Apply now", "Stretch", "Skip"].includes(v.call)) v.call = ruleVerdict(r).call;
     return { ...v, why: (v.why ?? []).slice(0, 4), gaps: (v.gaps ?? []).slice(0, 4), ai: true };

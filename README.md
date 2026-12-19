@@ -98,11 +98,17 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelco
 | `/api/reality` (job with 191 applicants) | ✅ score 86, 50 applicants ranked, funnels + market pay, 4 MCP calls |
 | UI end to end in Chrome: landing → matches → Reality Check → Best odds toggle | ✅ no console errors after a fix to the chat effect |
 | `tsc --noEmit`, `eslint` | ✅ clean |
-| Divyam LLM (AI profile parse, AI verdict, agent) | ⏳ not yet tested: waiting on `DIVYAM_API_KEY` |
+| Divyam LLM connectivity (`check-integrations`) | ✅ `divyam-as/claude-opus-5-5` replied |
+| AI profile parse | ✅ 23 skills, AI summary, ~5 s. Fixed: no skills invented by fuzzy matching |
+| AI verdict | ✅ grounded in the numbers, ~12 s. Fixed: Divyam counts reasoning tokens toward `max_tokens`, so the budget was raised to 4000 (was truncating) |
+| Agent ("Which companies hiring for my stack actually reply?") | ✅ chose `describe_schema` + `run_sql` on its own and returned a reply-rate table, ~35–60 s |
+| Browser console during the full AI flow | ✅ no errors |
 
 Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 
 ## Known limitations
+
+- The agent can take 30–60 s on broad questions (multiple tool rounds). The live tool trace keeps it transparent.
 
 - hirist scores at most 50 applicants per job, so the rank is among the 50 strongest; the rest match fewer must-haves.
 - The dataset runs to 15 Dec 2026, and new jobs often have no recruiter actions yet. For those, use the company funnel.

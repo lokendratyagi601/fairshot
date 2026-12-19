@@ -21,20 +21,30 @@ export function llm() {
   return _client;
 }
 
-/** Ask for a JSON object; tolerant of code fences / prose around it. */
-export async function llmJson<T>(system: string, user: string, maxTokens = 1200): Promise<T> {
-  const res = await llm().chat.completions.create({
-    model: MODEL,
-    max_tokens: maxTokens,
-    temperature: 0.2,
-    messages: [
-      { role: "system", content: system + "\nRespond with a single JSON object only. No markdown, no prose." },
-      { role: "user", content: user },
-    ],
-  });
-  const text = res.choices[0]?.message?.content ?? "";
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end < start) throw new Error("LLM did not return JSON");
-  return JSON.parse(text.slice(start, end + 1)) as T;
+/** Ask for a JSON object; tolerant of code fences / prose around it, retries once on bad output. */
+export async function llmJson<T>(system: string, user: string, maxTokens = 4000): Promise<T> {
+  let lastErr: Error | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await llm().chat.completions.create({
+      model: MODEL,
+      max_tokens: maxTokens,
+      temperature: 0.2,
+      messages: [
+        { role: "system", content: system + "\nRespond with a single JSON object only. No markdown, no prose." },
+        { role: "user", content: user },
+        ...(attempt > 0 ? [{ role: "user" as const, content: "Return ONLY the JSON object, starting with { and ending with }." }] : []),
+      ],
+    });
+    const text = res.choices[0]?.message?.content ?? "";
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    try {
+      if (start < 0 || end < start) throw new Error("no JSON object found");
+      return JSON.parse(text.slice(start, end + 1)) as T;
+    } catch (e) {
+      lastErr = new Error(`LLM did not return valid JSON (${(e as Error).message}; finish=${res.choices[0]?.finish_reason}; got ${text.length} chars: ${JSON.stringify(text.slice(0, 160))})`);
+      console.error("[llmJson]", lastErr.message);
+    }
+  }
+  throw lastErr!;
 }

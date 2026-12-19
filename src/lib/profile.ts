@@ -32,7 +32,17 @@ export async function normaliseSkills(raw: string[], text: string): Promise<stri
       if (s.length < 2) return;
       try {
         const rows = await callTool<SkillRow[]>("list_reference_data", { type: "skills", search: s, limit: 3 });
-        const best = rows.find((r) => r.skill.toLowerCase().startsWith(s.toLowerCase())) ?? rows[0];
+        // only accept a close spelling ("Node" -> "Node.js"), never a different skill that merely contains the word
+        const low = s.toLowerCase();
+        const best = rows.find((r) => {
+          const k = r.skill.toLowerCase();
+          return (
+            k === low ||
+            k.startsWith(low + " ") || // "Microservices" -> "Microservices Architecture"
+            (k.startsWith(low) && k.length - low.length <= 4) || // "Node" -> "Node.js"
+            (low.startsWith(k) && low.length - k.length <= 4)
+          );
+        });
         if (best && best.jobs >= 20) out.add(best.skill);
       } catch {
         /* ignore */

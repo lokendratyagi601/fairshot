@@ -36,7 +36,7 @@ export async function POST(req: Request) {
           ...messages.slice(-12).map((m) => ({ role: m.role, content: m.content })),
         ];
         for (let step = 0; step < 10; step++) {
-          const res = await llm().chat.completions.create({ model: MODEL, messages: convo, tools, max_tokens: 2000, temperature: 0.2 });
+          const res = await llm().chat.completions.create({ model: MODEL, messages: convo, tools, max_tokens: 6000, temperature: 0.2 });
           const msg = res.choices[0]?.message;
           if (!msg) throw new Error("Empty response from model");
           const calls = msg.tool_calls?.filter((c) => c.type === "function") ?? [];
