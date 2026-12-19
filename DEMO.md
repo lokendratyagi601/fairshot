@@ -9,10 +9,7 @@
 
 **0:20 – No PDF needed (20s)**
 - *Optional voice opener:* click **🎙 Talk instead** and say ~20 s about yourself. ElevenLabs transcribes it and FairShot builds the profile.
-- Or click **Use a sample persona**, then **Show my odds**.
-
-**(alt) Paste a résumé**
-- Click **Use a sample persona**, then **Show my odds**.
+- Or click **Use a sample persona** (or upload a PDF/JPG), then **Show my odds**.
 > "It reads the résumé and maps my skills onto hirist's exact skill vocabulary through the MCP. Then it searches live hirist jobs with several targeted queries. That's 200+ jobs, ranked with the *same* formula hirist uses internally."
 
 **0:40 – Reality Check on the #1 job (60s)**
