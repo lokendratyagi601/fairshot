@@ -19,7 +19,9 @@ Job search today = send a PDF into a portal, then silence. You never know:
 | Step | What you see | Where the data comes from (hirist MCP) |
 |---|---|---|
 | **1. Paste or upload résumé** (PDF, JPG, PNG, WebP; drag and drop) | A structured profile: skills, years, city, expected CTC | PDF text via `pdf-parse`, images transcribed by the vision model, then LLM extraction → skills normalised to hirist's exact skill names via `list_reference_data` |
-| **Voice (optional)** | 🎙 "Talk instead" of uploading a PDF, and ▶ listen to your verdict. Hidden until `ELEVENLABS_API_KEY` is set | ElevenLabs Scribe (speech-to-text) + TTS |
+| **Voice (optional)** | 🎙 "Talk instead" of uploading a PDF, and ▶ listen to your verdict. Words appear **live** while you speak; stopping never submits. Hidden until `ELEVENLABS_API_KEY` is set | Browser SpeechRecognition (live preview) → ElevenLabs Scribe (final transcript) + TTS |
+| **AI mock interview** | Questions from the real job + your résumé, spoken by ElevenLabs. Record → Stop → review/edit → **Record more** (appends a new paragraph) → **Show my answers**. Scored on relevance, depth, clarity, communication, plus measured pace and filler words | `get_job` + LLM + ElevenLabs Scribe/TTS |
+| **Themes** | Light · Dark · Aurora, remembered across visits, no flash on load, reduced-motion aware | CSS variables + `data-theme` |
 | **2. Jobs that fit** | ~30 active jobs ranked by a 0–100 fit score, with the reasons | Several targeted `search_jobs` calls, scored with hirist's own `match_jobs_to_candidate` formula (skills 45 / exp 20 / location 15 / pay 12 / role 8) |
 | **3. Reality Check** (per job) | **Recruiter score**: how a recruiter's screen ranks you | `get_job` + hirist's `match_candidates_to_job` formula (skills 35 / must-haves 20 / exp 20 / location 13 / pay 12) |
 | | **You vs real applicants**: your rank among the actual applicant pool, with each (anonymised) applicant coloured by what the recruiter did | `match_candidates_to_job(only_applicants=true)` |
@@ -109,7 +111,9 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelco
 | Browser console during the full AI flow | ✅ no errors |
 | ElevenLabs TTS (`/api/voice/tts`) | ✅ 200, 330 KB MP3 in 1.9 s; ▶ Listen plays in Chrome with no console errors |
 | ElevenLabs STT (`/api/voice/stt`) | ✅ near-verbatim transcript in 1.7 s, then profile extraction (e.g. "Go" → Golang via aliases) |
-| Résumé upload: text PDF / JPG / scanned PDF / .docx | ✅ PDF ~6 s · ✅ JPG ~15 s (vision) · ✅ scanned PDF → clear "upload as JPG" message · ✅ unsupported type rejected |
+| Résumé upload (API + Chrome UI) | ✅ 2-page LibreOffice PDF, 3-page Chrome PDF, Ghostscript PDF and owner-encrypted PDF (~3 s) · ✅ JPG (~11 s, vision) · ✅ JPG renamed to .pdf detected by bytes · ✅ password-locked, scanned, corrupt, >8 MB and .docx files → specific messages · ✅ upload → profile → jobs → Reality Check end to end in the UI |
+| Bug fixed: upload "failed" | Root cause: live hirist jobs with `cities: null` crashed `/api/jobs` (500) right after a successful upload. Scoring is now null-safe; re-tested with a live result set that contains 2 null-city jobs |
+| Recording flow (Chrome, mic simulated with ElevenLabs-spoken audio) | ✅ live words during recording · ✅ Stop keeps text, no submit · ✅ Scribe replaces the live draft · ✅ Record more appends as a new paragraph · ✅ manual edits kept · ✅ only "Show my answers" submits (44-word answer evaluated) · ✅ mic denied → clear message. A real microphone wasn't tested by the developer agent |
 
 Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 
@@ -118,6 +122,8 @@ Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 - The 🎙 mic flow was tested through the API with real speech audio. Browser recording itself was not automated (it needs a real microphone); try it once before the demo.
 - The phone-sized layout hasn't been visually verified. It uses responsive single-column breakpoints.
 
+- Live preview while speaking uses the browser's SpeechRecognition (Chrome / Edge / Safari; audio goes to the browser vendor's recogniser). In Firefox the words appear when you stop. The final text always comes from ElevenLabs Scribe.
+- Word (.docx) files aren't supported. Save as PDF.
 - Scanned (image-only) PDFs aren't OCR'd. Upload them as JPG/PNG instead, and the vision model reads them.
 
 - The agent can take 30–60 s on broad questions (multiple tool rounds). The live tool trace keeps it transparent.

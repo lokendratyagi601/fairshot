@@ -1,6 +1,28 @@
 @import "tailwindcss";
 
-:root {
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #f6f7fb;
+  --foreground: #0f172a;
+  --panel: #ffffff;
+  --panel-2: #f1f4f9;
+  --line: #e2e7f0;
+  --muted: #64748b;
+  --accent: #4f6bff;
+  --on-accent: #ffffff;
+  --good: #16a34a;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --silent: #cbd3df;
+  --glow: rgba(79, 107, 255, 0.12);
+  --bg-image: radial-gradient(1100px 520px at 0% -10%, rgba(79, 107, 255, 0.09), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(22, 163, 74, 0.05), transparent 60%);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
   --background: #0b0d12;
   --foreground: #e7e9ee;
   --panel: #12151c;
@@ -8,9 +30,35 @@
   --line: #242a36;
   --muted: #8b93a7;
   --accent: #7c9cff;
+  --on-accent: #0b0d12;
   --good: #3ecf8e;
   --warn: #f5b74e;
   --bad: #f06a6a;
+  --silent: #4a5265;
+  --glow: rgba(124, 156, 255, 0.14);
+  --bg-image: radial-gradient(1200px 600px at 10% -10%, #1a2240 0%, transparent 60%);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="aurora"] {
+  color-scheme: dark;
+  --background: #120d2b;
+  --foreground: #efeaff;
+  --panel: rgba(36, 28, 78, 0.62);
+  --panel-2: rgba(255, 255, 255, 0.07);
+  --line: rgba(196, 181, 253, 0.18);
+  --muted: #b3abd9;
+  --accent: #a78bfa;
+  --on-accent: #160f33;
+  --good: #5eead4;
+  --warn: #fcd34d;
+  --bad: #fb7185;
+  --silent: #5b5388;
+  --glow: rgba(167, 139, 250, 0.22);
+  --bg-image: radial-gradient(900px 520px at 8% -8%, rgba(139, 92, 246, 0.45), transparent 60%),
+    radial-gradient(800px 480px at 95% 5%, rgba(59, 130, 246, 0.35), transparent 60%),
+    radial-gradient(900px 600px at 60% 110%, rgba(236, 72, 153, 0.22), transparent 60%);
+  --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 40px -20px rgba(10, 5, 40, 0.8);
 }
 
 @theme inline {
@@ -21,6 +69,7 @@
   --color-line: var(--line);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
@@ -29,22 +78,49 @@
 }
 
 body {
-  background: radial-gradient(1200px 600px at 10% -10%, #1a2240 0%, transparent 60%), var(--background);
+  background: var(--bg-image), var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+/* surfaces pick up the theme's depth; Aurora gets frosted glass */
+.bg-panel,
+[class*="bg-panel/"] {
+  box-shadow: var(--card-shadow);
+}
+[data-theme="aurora"] .bg-panel,
+[data-theme="aurora"] [class*="bg-panel/"] {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+select option {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise 0.35s ease-out both; }
 @keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
 .skeleton {
-  background: linear-gradient(90deg, var(--panel-2) 0px, #222837 80px, var(--panel-2) 160px);
+  background: linear-gradient(90deg, var(--panel-2) 0px, var(--line) 80px, var(--panel-2) 160px);
   background-size: 800px 100%;
   animation: shimmer 1.4s linear infinite;
   border-radius: 8px;
 }
 .scroll-thin::-webkit-scrollbar { width: 6px; }
-.scroll-thin::-webkit-scrollbar-thumb { background: #2a3140; border-radius: 3px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
 .prose-chat table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
 .prose-chat th, .prose-chat td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
 .prose-chat ul { list-style: disc; padding-left: 1.1rem; }

@@ -118,8 +118,11 @@ Return: {"name": string, "headline": string (current/target designation, short),
       name: base.name || "You",
       headline: base.headline || "Software Engineer",
       years: typeof base.years === "number" ? base.years : null,
-      city: base.city || null,
-      preferredCities: Array.isArray(base.preferredCities) ? base.preferredCities : [],
+      city: typeof base.city === "string" && base.city.trim() ? base.city.trim() : null,
+      // the LLM occasionally returns nulls inside arrays; downstream scoring expects clean strings
+      preferredCities: Array.isArray(base.preferredCities)
+        ? base.preferredCities.filter((c): c is string => typeof c === "string" && !!c.trim())
+        : [],
       expectedCtc: typeof base.expectedCtc === "number" ? base.expectedCtc : null,
       skills,
       remoteOnly: !!base.remoteOnly,

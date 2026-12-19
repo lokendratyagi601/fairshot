@@ -7,12 +7,12 @@ import { ListenButton } from "./Voice";
 const STATUS_COLOR: Record<string, string> = {
   Shortlisted: "var(--good)",
   Called: "var(--good)",
-  Downloaded: "#5fd4a6",
+  Downloaded: "color-mix(in srgb, var(--good) 65%, var(--panel))",
   Viewed: "var(--accent)",
   Saved: "var(--accent)",
   Rejected: "var(--bad)",
-  Applied: "#4a5265",
-  Other: "#4a5265",
+  Applied: "var(--silent)",
+  Other: "var(--silent)",
 };
 
 export function RealitySkeleton() {
@@ -43,7 +43,7 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold leading-tight">{r.job.title}</h2>
               {v && (
-                <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-black" style={{ background: callTone }}>
+                <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-on-accent" style={{ background: callTone }}>
                   {v.call}
                 </span>
               )}
@@ -61,21 +61,24 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
             {v && <p className="mt-2 text-[15px] font-medium">{v.headline}</p>}
           </div>
         </div>
-        {v && (
-          <ul className="mt-3 space-y-1 text-sm text-foreground/90">
-            {v.why.map((w, i) => (
-              <li key={i} className="flex gap-2">
-                <span style={{ color: callTone }}>▸</span>
-                {w}
-              </li>
-            ))}
-          </ul>
+        {v && v.why.length > 0 && (
+          <details className="mt-3">
+            <summary className="cursor-pointer select-none text-xs text-muted hover:text-foreground">Why? ▾</summary>
+            <ul className="mt-2 space-y-1 text-sm text-foreground/90">
+              {v.why.map((w, i) => (
+                <li key={i} className="flex gap-2">
+                  <span style={{ color: callTone }}>▸</span>
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </Card>
 
       <div className="grid gap-3 lg:grid-cols-2">
         {/* Recruiter score breakdown */}
-        <Card title="How a recruiter's screen scores you" sub="hirist's own candidate-ranking formula — the same one applied to every real applicant">
+        <Card title="Recruiter score" sub="hirist's own ranking formula">
           <div className="space-y-2.5">
             {r.you.parts.map((p) => (
               <div key={p.key}>
@@ -105,27 +108,22 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
 
         {/* Applicant pool */}
         <Card
-          title="You vs. the real applicant pool"
+          title="You vs. real applicants"
           sub={
             r.pool.size
-              ? `${r.pool.size} of ${r.pool.total} applicants scored by hirist (anonymised) · dot colour = what the recruiter did`
+              ? `${r.pool.size} of ${r.pool.total} applicants · anonymised`
               : "No scored applicants yet"
           }
         >
           {r.pool.size > 0 ? (
             <>
               <PoolStrip r={r} />
-              <p className="mt-3 text-sm">
-                You&apos;d rank <b className="text-good">#{r.pool.rank}</b> of the {r.pool.size} strongest applicants
-                {beyond > 0 && <span className="text-muted"> (the other {beyond} match fewer must-haves)</span>} — ahead of{" "}
-                <b>{pct(r.pool.percentile)}</b> of them.
-              </p>
-              {r.pool.advancedAvgScore != null && (
-                <p className="mt-1 text-sm text-muted">
-                  Applicants the recruiter moved forward averaged <b className="text-foreground">{r.pool.advancedAvgScore}</b>; you score{" "}
-                  <b style={{ color: scoreColor(r.you.score) }}>{r.you.score}</b>.
-                </p>
-              )}
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <MiniStat v={`#${r.pool.rank}`} k={`of ${r.pool.size}`} tone="good" />
+                <MiniStat v={pct(r.pool.percentile)} k="you beat" />
+                <MiniStat v={r.pool.advancedAvgScore != null ? String(r.pool.advancedAvgScore) : "—"} k="shortlisted avg" />
+              </div>
+              {beyond > 0 && <p className="mt-2 text-[11px] text-muted">+{beyond} more applicants match fewer must-haves</p>}
             </>
           ) : (
             <p className="text-sm text-muted">Be early: nobody with matching skills has applied yet.</p>
@@ -133,7 +131,7 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
         </Card>
 
         {/* Reply odds */}
-        <Card title="Will anyone reply?" sub="Recruiter actions on real applications — the silence is data too">
+        <Card title="Will anyone reply?" sub="Real recruiter actions">
           <FunnelRow label="This job" f={r.job_funnel} />
           <div className="h-3" />
           <FunnelRow label={`${r.job.company} (all jobs)`} f={r.company_funnel} />
@@ -141,13 +139,13 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
         </Card>
 
         {/* Pay honesty */}
-        <Card title="Is the pay honest?" sub={r.pay.skill ? `vs. the market for ${r.pay.skill} across hirist` : undefined}>
+        <Card title="Fair pay?" sub={r.pay.skill ? `vs. ${r.pay.skill} market` : undefined}>
           <PayScale r={r} />
         </Card>
       </div>
 
       {r.pool.advancedSkills.length > 0 && (
-        <Card title="What the applicants who moved forward had" sub="Skills among applicants the recruiter shortlisted, called or downloaded">
+        <Card title="What got people shortlisted" sub="✓ you have it · ✗ gap">
           <div className="flex flex-wrap gap-1.5">
             {r.pool.advancedSkills.map((s) => (
               <Chip key={s.skill} tone={s.youHave ? "good" : "bad"}>
@@ -159,7 +157,7 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
       )}
 
       {v && (
-        <Card title={v.ai ? "Your next move (AI, grounded in the numbers above)" : "Your next move"}>
+        <Card title="Next move" sub={v.ai ? "AI, grounded in the data above" : undefined}>
           {v.gaps.length > 0 && (
             <div className="mb-3">
               <p className="mb-1 text-xs uppercase tracking-wider text-muted">Close these gaps</p>
@@ -204,12 +202,21 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
   );
 }
 
+function MiniStat({ v, k, tone }: { v: string; k: string; tone?: "good" }) {
+  return (
+    <div className="rounded-xl bg-panel-2 px-2 py-2">
+      <p className={`text-lg font-semibold tabular-nums leading-none ${tone === "good" ? "text-good" : ""}`}>{v}</p>
+      <p className="mt-1 text-[10px] uppercase tracking-wider text-muted">{k}</p>
+    </div>
+  );
+}
+
 function Pitch({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <p className="text-xs uppercase tracking-wider text-muted">Your application note — leads with what&apos;s different about you</p>
+        <p className="text-xs uppercase tracking-wider text-muted">Application note</p>
         <button
           className="rounded-md border border-line px-2 py-0.5 text-xs hover:border-accent"
           onClick={() => {
@@ -243,12 +250,12 @@ function PoolStrip({ r }: { r: RealityCheck }) {
             key={i}
             title={`score ${s.score} · ${s.status ?? "—"}`}
             className="absolute h-2.5 w-2.5 rounded-full"
-            style={{ left: `calc(${x(s.score)}% - 5px)`, bottom: 22 + (n % 6) * 10, background: STATUS_COLOR[s.status ?? "Other"] ?? "#4a5265" }}
+            style={{ left: `calc(${x(s.score)}% - 5px)`, bottom: 22 + (n % 6) * 10, background: STATUS_COLOR[s.status ?? "Other"] ?? "var(--silent)" }}
           />
         );
       })}
-      <div className="absolute top-1 bottom-4 w-0.5 bg-white" style={{ left: `${x(r.you.score)}%` }}>
-        <span className="absolute -top-0.5 left-1.5 whitespace-nowrap rounded bg-white px-1 text-[10px] font-bold text-black">YOU {r.you.score}</span>
+      <div className="absolute top-1 bottom-4 w-0.5 bg-foreground" style={{ left: `${x(r.you.score)}%` }}>
+        <span className="absolute -top-0.5 left-1.5 whitespace-nowrap rounded bg-foreground px-1 text-[10px] font-bold text-background">YOU {r.you.score}</span>
       </div>
       <span className="absolute bottom-0.5 left-2 text-[10px] text-muted">{Math.round(min)}</span>
       <span className="absolute right-2 bottom-0.5 text-[10px] text-muted">{Math.round(max)}</span>
@@ -276,7 +283,7 @@ function FunnelRow({ label, f }: { label: string; f: FunnelStats }) {
         <div style={{ width: pct(f.positive), background: "var(--good)" }} title={`moved forward ${pct(f.positive)}`} />
         <div style={{ width: pct(other), background: "var(--accent)" }} title={`viewed/saved ${pct(other)}`} />
         <div style={{ width: pct(f.rejected), background: "var(--bad)" }} title={`rejected ${pct(f.rejected)}`} />
-        <div style={{ width: pct(f.silent), background: "#4a5265" }} title={`no response ${pct(f.silent)}`} />
+        <div style={{ width: pct(f.silent), background: "var(--silent)" }} title={`no response ${pct(f.silent)}`} />
       </div>
       <div className="mt-1 flex gap-3 text-[11px] text-muted">
         <span>moved forward {pct(f.positive)}</span>
@@ -294,7 +301,7 @@ function Legend() {
         ["moved forward", "var(--good)"],
         ["viewed/saved", "var(--accent)"],
         ["rejected", "var(--bad)"],
-        ["no response", "#4a5265"],
+        ["no response", "var(--silent)"],
       ].map(([l, c]) => (
         <span key={l} className="inline-flex items-center gap-1">
           <i className="inline-block h-2 w-2 rounded-full" style={{ background: c }} />
@@ -311,7 +318,7 @@ function PayScale({ r }: { r: RealityCheck }) {
   if (p.supply_median_expected != null) marks.push({ v: p.supply_median_expected, label: "median ask", color: "var(--muted)" });
   if (p.supply_p75_expected != null) marks.push({ v: p.supply_p75_expected, label: "p75 ask", color: "var(--muted)" });
   if (p.market_avg_max != null) marks.push({ v: p.market_avg_max, label: "avg job max", color: "var(--accent)" });
-  if (p.yourExpected != null) marks.push({ v: p.yourExpected, label: "you want", color: "#fff" });
+  if (p.yourExpected != null) marks.push({ v: p.yourExpected, label: "you want", color: "var(--foreground)" });
   marks.sort((a, b) => a.v - b.v);
   const hi = Math.max(p.job_max ?? 0, ...marks.map((m) => m.v)) * 1.15 || 1;
   const x = (v: number) => `${(v / hi) * 100}%`;

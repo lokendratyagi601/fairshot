@@ -8,6 +8,23 @@ const IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
 export class ResumeFileError extends Error {}
 
+/** Decide by the file's real bytes first (a renamed JPG is still a JPG), then by MIME type / extension. */
+function sniff(b: Uint8Array): "pdf" | "image" | null {
+  const head = String.fromCharCode(...b.subarray(0, 1024));
+  if (head.includes("%PDF-")) return "pdf";
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image"; // JPEG
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image"; // PNG
+  if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return "image";
+  if (b[0] === 0x50 && b[1] === 0x4b) return null; // ZIP container: .docx / .pages
+  return null;
+}
+
+function imageMime(b: Uint8Array): string {
+  if (b[0] === 0x89) return "image/png";
+  if (b[0] === 0x52) return "image/webp";
+  return "image/jpeg";
+}
+
 function kind(file: File): "pdf" | "image" | "text" | null {
   const name = file.name.toLowerCase();
   if (file.type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
@@ -20,9 +37,18 @@ function kind(file: File): "pdf" | "image" | "text" | null {
 export async function resumeFileToText(file: File): Promise<{ text: string; source: "pdf" | "image" | "text" }> {
   if (file.size === 0) throw new ResumeFileError("The file is empty.");
   if (file.size > MAX_BYTES) throw new ResumeFileError("File is larger than 8 MB.");
-  const k = kind(file);
-  if (!k) throw new ResumeFileError("Unsupported file. Upload a PDF, JPG, PNG or WebP.");
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const claimed = kind(file);
+  const real = sniff(bytes);
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b)
+    throw new ResumeFileError("Word / ZIP files aren't supported yet. Save it as PDF (File → Save as → PDF) and upload that.");
+  const k = real ?? (claimed === "text" ? "text" : null);
+  if (!k)
+    throw new ResumeFileError(
+      claimed === "pdf"
+        ? "That file isn't a valid PDF (it may be corrupted or only renamed to .pdf)."
+        : "Unsupported file. Upload a PDF, JPG, PNG or WebP.",
+    );
 
   if (k === "text") return { text: new TextDecoder().decode(bytes), source: "text" };
 
@@ -32,8 +58,11 @@ export async function resumeFileToText(file: File): Promise<{ text: string; sour
       const res = await pdfParse(Buffer.from(bytes));
       text = (res.text ?? "").trim();
     } catch (e) {
-      console.error("[resumeFile] PDF parse failed:", e);
-      throw new ResumeFileError("Couldn't read that PDF. Is it password-protected or corrupted?");
+      const name = (e as { name?: string })?.name ?? "";
+      console.error("[resumeFile] PDF parse failed:", name, (e as Error)?.message);
+      if (name === "PasswordException" || /password/i.test((e as Error)?.message ?? ""))
+        throw new ResumeFileError("This PDF is password-protected. Remove the password (or print it to a new PDF) and upload again.");
+      throw new ResumeFileError("Couldn't read that PDF: the file looks damaged. Re-export it from your editor and try again.");
     }
     if (text.replace(/\s/g, "").length < 40)
       throw new ResumeFileError("This PDF has no selectable text (it's probably a scan). Upload it as a JPG or PNG instead.");
@@ -42,7 +71,7 @@ export async function resumeFileToText(file: File): Promise<{ text: string; sour
 
   // image → transcribe with the vision-capable model behind Divyam
   if (!hasLlm()) throw new ResumeFileError("Reading images needs DIVYAM_API_KEY. Upload a PDF or paste the text instead.");
-  const mime = file.type && file.type !== "image/jpg" ? file.type : "image/jpeg";
+  const mime = imageMime(bytes);
   const b64 = Buffer.from(bytes).toString("base64");
   const res = await llm().chat.completions.create({
     model: MODEL,

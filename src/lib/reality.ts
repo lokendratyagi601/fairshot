@@ -49,7 +49,7 @@ export async function realityCheck(profile: Profile, jobId: number, withVerdict 
     mustHave: /\(must-have\)/i.test(s),
   }));
   const marketSkill =
-    skills.find((s) => s.mustHave && profile.skills.some((p) => p.toLowerCase() === s.name.toLowerCase()))?.name ??
+    skills.find((s) => s.mustHave && profile.skills.some((p) => p.toLowerCase() === (s.name ?? "").toLowerCase()))?.name ??
     skills.find((s) => s.mustHave)?.name ??
     skills[0]?.name ??
     null;
@@ -75,7 +75,7 @@ export async function realityCheck(profile: Profile, jobId: number, withVerdict 
   const ties = pool.filter((a) => a.score === you.score).length;
   const advanced = pool.filter((a) => isPositive(a.status));
   const skillCount = new Map<string, number>();
-  for (const a of advanced) for (const s of a.skills) skillCount.set(s, (skillCount.get(s) ?? 0) + 1);
+  for (const a of advanced) for (const s of a.skills ?? []) if (s) skillCount.set(s, (skillCount.get(s) ?? 0) + 1);
   const mine = new Set(profile.skills.map((s) => s.toLowerCase()));
   const advancedSkills = [...skillCount.entries()]
     .sort((a, b) => b[1] - a[1])

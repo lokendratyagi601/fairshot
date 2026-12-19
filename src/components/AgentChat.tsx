@@ -130,7 +130,7 @@ export function AgentChat({ profile, enabled }: { profile: Profile | null; enabl
           className="flex-1 rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-50"
           aria-label="Ask the hirist agent"
         />
-        <button disabled={!enabled || busy || !input.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-black disabled:opacity-40">
+        <button disabled={!enabled || busy || !input.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent disabled:opacity-40">
           {busy ? "…" : "Ask"}
         </button>
       </form>

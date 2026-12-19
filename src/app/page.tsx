@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { AgentChat } from "@/components/AgentChat";
-import { MicButton } from "@/components/Voice";
+import { appendParagraph, MicButton } from "@/components/Voice";
 import { Interview } from "@/components/Interview";
 import { ResumeLab } from "@/components/ResumeLab";
-import { FileText, Mic, Target } from "lucide-react";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { motion, MotionConfig } from "motion/react";
+import { FileText, IndianRupee, MessageSquareReply, Mic, Target, Users } from "lucide-react";
 import { RealityPanel, RealitySkeleton } from "@/components/RealityPanel";
 import { Card, Chip, lpa, Ring } from "@/components/ui";
 import { SAMPLE_RESUME } from "@/lib/sample";
@@ -52,7 +54,9 @@ export default function Home() {
   const [previews, setPreviews] = useState<Record<number, RealityCheck>>({});
   const [sortBy, setSortBy] = useState<"fit" | "odds">("fit");
   const [tab, setTabState] = useState<"odds" | "resume" | "interview">("odds");
-  const [visited, setVisited] = useState<Record<string, boolean>>({ odds: true });
+  const [visited, setVisited] = useState<Record<string, boolean>>({
+    odds: true,
+  });
   const setTab = (t: "odds" | "resume" | "interview") => {
     setTabState(t);
     setVisited((v) => ({ ...v, [t]: true }));
@@ -66,7 +70,11 @@ export default function Home() {
       .catch(() => setStatus(null));
   }, []);
 
+  const busy = useRef(false); // guards against double submits (double-click, drop + click)
+
   async function analyse(file?: File, spoken?: string) {
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     setJobs(null);
     setChecks({});
@@ -75,18 +83,23 @@ export default function Home() {
       let p: { profile: Profile; via: "ai" | "heuristic"; text?: string };
       if (file) {
         setPhase(
-          /\.pdf$/i.test(file.name) || file.type === "application/pdf"
+          isPdf(file)
             ? `Reading ${file.name}…`
             : `Reading ${file.name} with AI vision (≈15 s)…`,
         );
+        const upload = await prepareUpload(file);
         const fd = new FormData();
-        fd.append("file", file);
+        fd.append("file", upload, upload.name);
         const res = await fetch("/api/profile", { method: "POST", body: fd });
-        const data = await res
-          .json()
-          .catch(() => ({ error: `HTTP ${res.status}` }));
+        const data = await res.json().catch(() => ({
+          error:
+            res.status === 413
+              ? "That file is too large for the server. Try a smaller PDF or a lower-resolution photo."
+              : `Upload failed (HTTP ${res.status}). Please try again.`,
+        }));
         if (!res.ok || data.error)
           throw new Error(data.error ?? `HTTP ${res.status}`);
+        setPhase(`Read ${file.name} ✓ · finding your skills…`);
         p = data;
         if (p.text) setText(p.text); // show what we read, so the user can check / edit it
       } else {
@@ -99,9 +112,15 @@ export default function Home() {
       setVia(p.via);
       await rematch(p.profile);
     } catch (e) {
-      setError((e as Error).message);
+      setError(
+        (e as Error).message === "Failed to fetch"
+          ? "Couldn't reach the FairShot server. Check your connection and try again."
+          : (e as Error).message,
+      );
       setPhase(null);
       setProfile(null);
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -177,312 +196,327 @@ export default function Home() {
   const current = selected != null ? checks[selected] : undefined;
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-5 md:px-6">
-      <header className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-lg font-black text-black">
-            F
+    <MotionConfig reducedMotion="user">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-5 md:px-6">
+        <header className="mb-5 flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-accent text-lg font-black text-on-accent">
+              F
+            </div>
+            <div>
+              <h1 className="text-lg font-bold leading-none">FairShot</h1>
+              <p className="text-xs text-muted">
+                Know your odds before you apply
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-bold leading-none">FairShot</h1>
-            <p className="text-xs text-muted">
-              Know your odds before you apply
-            </p>
-          </div>
-        </div>
-        <div className="ml-auto flex flex-wrap gap-2 text-xs">
-          <StatusPill
-            ok={status?.mcp.ok}
-            label={
-              status?.mcp.ok
-                ? `hirist MCP · ${status.mcp.tools} tools`
-                : status
-                  ? "hirist MCP offline"
-                  : "connecting…"
-            }
-          />
-          <StatusPill
-            ok={status?.llm.configured}
-            label={
-              status?.llm.configured ? "Divyam LLM on" : "LLM off (rules mode)"
-            }
-          />
-          {status?.voice?.configured && (
-            <StatusPill ok label="ElevenLabs voice on" />
-          )}
-          {profile && (
-            <button
-              onClick={() => {
-                setProfile(null);
-                setJobs(null);
-                setSelected(null);
-                setTabState("odds");
-                setVisited({ odds: true });
-              }}
-              className="rounded-full border border-line px-3 py-1 hover:border-accent"
-            >
-              ← New résumé
-            </button>
-          )}
-        </div>
-      </header>
-
-      {!profile || (!jobs && phase) ? (
-        <Landing
-          text={text}
-          setText={setText}
-          onGo={() => analyse()}
-          onFile={(f) => analyse(f)}
-          onSpoken={(t) => {
-            setText(t);
-            analyse(undefined, t);
-          }}
-          voice={!!status?.voice?.configured}
-          dataset={status?.dataset ?? null}
-          phase={phase}
-          error={error}
-        />
-      ) : (
-        <>
-          <nav
-            className="mb-4 flex gap-1 rounded-2xl border border-line bg-panel/70 p-1 backdrop-blur sm:w-fit"
-            aria-label="Sections"
-          >
-            {(
-              [
-                ["odds", "My odds", Target],
-                ["resume", "Résumé lab", FileText],
-                ["interview", "Mock interview", Mic],
-              ] as const
-            ).map(([k, label, Icon]) => (
+          <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
+            {/* compact live-integration chips; details on hover */}
+            <StatusPill
+              ok={status?.mcp.ok}
+              label="hirist"
+              title={
+                status?.mcp.ok
+                  ? `hirist MCP connected · ${status.mcp.tools} tools`
+                  : status
+                    ? "hirist MCP offline"
+                    : "connecting…"
+              }
+            />
+            <StatusPill
+              ok={status?.llm.configured}
+              label="AI"
+              title={
+                status?.llm.configured
+                  ? `Divyam LLM · ${status.llm.model}`
+                  : "LLM off: rules mode"
+              }
+            />
+            {status?.voice?.configured && (
+              <StatusPill
+                ok
+                label="Voice"
+                title="ElevenLabs text-to-speech + Scribe speech-to-text"
+              />
+            )}
+            {profile && (
               <button
-                key={k}
-                onClick={() => setTab(k)}
-                aria-current={tab === k ? "page" : undefined}
-                className={`relative inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition sm:flex-none ${
-                  tab === k
-                    ? "bg-accent font-semibold text-black shadow-lg shadow-accent/20"
-                    : "text-muted hover:text-foreground"
-                }`}
+                onClick={() => {
+                  setProfile(null);
+                  setJobs(null);
+                  setSelected(null);
+                  setText("");
+                  setError(null);
+                  setTabState("odds");
+                  setVisited({ odds: true });
+                }}
+                className="rounded-full border border-line bg-panel px-3 py-1.5 transition hover:border-accent"
               >
-                <Icon className="h-4 w-4" /> {label}
+                New résumé
               </button>
-            ))}
-          </nav>
-          {/* tabs stay mounted once opened, so an analysis or an interview in progress survives switching */}
-          {visited.resume && (
-            <div hidden={tab !== "resume"}>
-              <ResumeLab
-                profile={profile}
-                text={text}
-                jobs={jobs ?? []}
-                targetTitle={jobs?.find((j) => j.id === selected)?.title}
-              />
-            </div>
-          )}
-          {visited.interview && (
-            <div hidden={tab !== "interview"}>
-              <Interview
-                profile={profile}
-                resumeText={text}
-                jobs={jobs ?? []}
-                defaultJobId={selected}
-                voice={!!status?.voice?.configured}
-              />
-            </div>
-          )}
-          {(
-            <div hidden={tab !== "odds"} className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]">
-              {/* Left: profile + jobs */}
-              <div className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto scroll-thin lg:pr-1">
-                <Card
-                  title={profile.name}
-                  sub={`${profile.headline}${via === "ai" ? " · parsed by AI" : ""}`}
+            )}
+            <ThemeSwitcher />
+          </div>
+        </header>
+
+        {!profile || (!jobs && phase) ? (
+          <Landing
+            text={text}
+            setText={setText}
+            onGo={() => analyse()}
+            onFile={(f) => analyse(f)}
+            onSpoken={(t) => setText((prev) => appendParagraph(prev, t))}
+            voice={!!status?.voice?.configured}
+            dataset={status?.dataset ?? null}
+            phase={phase}
+            error={error}
+          />
+        ) : (
+          <>
+            <nav
+              className="mb-4 flex gap-1 rounded-2xl border border-line bg-panel/70 p-1 backdrop-blur sm:w-fit"
+              aria-label="Sections"
+            >
+              {(
+                [
+                  ["odds", "My odds", Target],
+                  ["resume", "Résumé lab", FileText],
+                  ["interview", "Mock interview", Mic],
+                ] as const
+              ).map(([k, label, Icon]) => (
+                <button
+                  key={k}
+                  onClick={() => setTab(k)}
+                  aria-current={tab === k ? "page" : undefined}
+                  className={`relative inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm transition sm:flex-none ${
+                    tab === k
+                      ? "bg-accent font-semibold text-on-accent shadow-lg shadow-accent/20"
+                      : "text-muted hover:text-foreground"
+                  }`}
                 >
-                  {profile.summary && (
-                    <p className="mb-2 text-xs text-muted">{profile.summary}</p>
-                  )}
-                  <div className="mb-2 grid grid-cols-3 gap-2 text-xs">
-                    <NumField
-                      label="Years"
-                      value={profile.years}
-                      onChange={(v) => edit({ years: v })}
-                    />
-                    <NumField
-                      label="Expect (LPA)"
-                      value={profile.expectedCtc}
-                      onChange={(v) => edit({ expectedCtc: v })}
-                    />
-                    <label className="block">
-                      <span className="text-muted">City</span>
-                      <input
-                        value={profile.city ?? ""}
-                        onChange={(e) => edit({ city: e.target.value || null })}
-                        className="mt-0.5 w-full rounded-md border border-line bg-panel-2 px-1.5 py-1"
+                  <Icon className="h-4 w-4" /> {label}
+                </button>
+              ))}
+            </nav>
+            {/* tabs stay mounted once opened, so an analysis or an interview in progress survives switching */}
+            {visited.resume && (
+              <div hidden={tab !== "resume"}>
+                <ResumeLab
+                  profile={profile}
+                  text={text}
+                  jobs={jobs ?? []}
+                  targetTitle={jobs?.find((j) => j.id === selected)?.title}
+                />
+              </div>
+            )}
+            {visited.interview && (
+              <div hidden={tab !== "interview"}>
+                <Interview
+                  profile={profile}
+                  resumeText={text}
+                  jobs={jobs ?? []}
+                  defaultJobId={selected}
+                  voice={!!status?.voice?.configured}
+                />
+              </div>
+            )}
+            {
+              <div
+                hidden={tab !== "odds"}
+                className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]"
+              >
+                {/* Left: profile + jobs */}
+                <div className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto scroll-thin lg:pr-1">
+                  <Card
+                    title={profile.name}
+                    sub={`${profile.headline}${via === "ai" ? " · parsed by AI" : ""}`}
+                  >
+                    <div className="mb-2 grid grid-cols-3 gap-2 text-xs">
+                      <NumField
+                        label="Years"
+                        value={profile.years}
+                        onChange={(v) => edit({ years: v })}
                       />
-                    </label>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {profile.skills.map((s) => (
-                      <Chip
-                        key={s}
-                        tone="accent"
-                        onRemove={() =>
+                      <NumField
+                        label="Expect (LPA)"
+                        value={profile.expectedCtc}
+                        onChange={(v) => edit({ expectedCtc: v })}
+                      />
+                      <label className="block">
+                        <span className="text-muted">City</span>
+                        <input
+                          value={profile.city ?? ""}
+                          onChange={(e) =>
+                            edit({ city: e.target.value || null })
+                          }
+                          className="mt-0.5 w-full rounded-md border border-line bg-panel-2 px-1.5 py-1"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {profile.skills.map((s) => (
+                        <Chip
+                          key={s}
+                          tone="accent"
+                          onRemove={() =>
+                            edit({
+                              skills: profile.skills.filter((x) => x !== s),
+                            })
+                          }
+                        >
+                          {s}
+                        </Chip>
+                      ))}
+                    </div>
+                    <form
+                      className="mt-2 flex gap-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (
+                          newSkill.trim() &&
+                          !profile.skills.includes(newSkill.trim())
+                        )
                           edit({
-                            skills: profile.skills.filter((x) => x !== s),
-                          })
-                        }
-                      >
-                        {s}
-                      </Chip>
-                    ))}
-                  </div>
-                  <form
-                    className="mt-2 flex gap-1.5"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (
-                        newSkill.trim() &&
-                        !profile.skills.includes(newSkill.trim())
-                      )
-                        edit({ skills: [...profile.skills, newSkill.trim()] });
-                      setNewSkill("");
-                    }}
-                  >
-                    <input
-                      value={newSkill}
-                      onChange={(e) => setNewSkill(e.target.value)}
-                      placeholder="+ add skill"
-                      className="flex-1 rounded-md border border-line bg-panel-2 px-2 py-1 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => rematch(profile)}
-                      disabled={!!phase}
-                      className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-black disabled:opacity-50"
+                            skills: [...profile.skills, newSkill.trim()],
+                          });
+                        setNewSkill("");
+                      }}
                     >
-                      {phase ? "…" : "Re-match"}
-                    </button>
-                  </form>
-                </Card>
-
-                {error && (
-                  <p className="rounded-lg border border-bad/40 bg-bad/10 p-2 text-sm text-bad">
-                    {error}
-                  </p>
-                )}
-                <div className="flex items-center gap-2 px-1">
-                  <p className="flex-1 text-xs text-muted">
-                    {phase ??
-                      `Top ${jobs?.length ?? 0} of ${searched} live hirist jobs`}
-                  </p>
-                  <div
-                    className="flex rounded-lg border border-line text-[11px]"
-                    role="group"
-                    aria-label="Rank jobs by"
-                  >
-                    {(["fit", "odds"] as const).map((k) => (
+                      <input
+                        value={newSkill}
+                        onChange={(e) => setNewSkill(e.target.value)}
+                        placeholder="+ add skill"
+                        className="flex-1 rounded-md border border-line bg-panel-2 px-2 py-1 text-xs"
+                      />
                       <button
-                        key={k}
-                        onClick={() => setSortBy(k)}
-                        className={`px-2 py-1 ${sortBy === k ? "rounded-lg bg-accent font-semibold text-black" : "text-muted"}`}
-                        title={
-                          k === "odds"
-                            ? "Fit × how often the company actually replies"
-                            : "hirist fit score"
-                        }
+                        type="button"
+                        onClick={() => rematch(profile)}
+                        disabled={!!phase}
+                        className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-on-accent disabled:opacity-50"
                       >
-                        {k === "fit" ? "Best fit" : "Best odds"}
+                        {phase ? "…" : "Re-match"}
                       </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  {sortJobs(jobs ?? [], sortBy, {
-                    ...previews,
-                    ...doneChecks(checks),
-                  }).map((j, i) => (
-                    <JobCard
-                      key={j.id}
-                      j={j}
-                      i={i}
-                      active={j.id === selected}
-                      check={checks[j.id]}
-                      preview={(() => {
-                        const c = checks[j.id];
-                        return c && c !== "loading" && !("error" in c)
-                          ? c
-                          : previews[j.id];
-                      })()}
-                      onClick={() => openJob(j.id)}
-                    />
-                  ))}
-                  {jobs && jobs.length === 0 && (
-                    <p className="text-sm text-muted">
-                      No matching active jobs. Try adding skills or clearing the
-                      city.
+                    </form>
+                  </Card>
+
+                  {error && (
+                    <p className="rounded-lg border border-bad/40 bg-bad/10 p-2 text-sm text-bad">
+                      {error}
                     </p>
                   )}
+                  <div className="flex items-center gap-2 px-1">
+                    <p className="flex-1 text-xs text-muted">
+                      {phase ??
+                        `Top ${jobs?.length ?? 0} of ${searched} live hirist jobs`}
+                    </p>
+                    <div
+                      className="flex rounded-lg border border-line text-[11px]"
+                      role="group"
+                      aria-label="Rank jobs by"
+                    >
+                      {(["fit", "odds"] as const).map((k) => (
+                        <button
+                          key={k}
+                          onClick={() => setSortBy(k)}
+                          className={`px-2 py-1 ${sortBy === k ? "rounded-lg bg-accent font-semibold text-on-accent" : "text-muted"}`}
+                          title={
+                            k === "odds"
+                              ? "Fit × how often the company actually replies"
+                              : "hirist fit score"
+                          }
+                        >
+                          {k === "fit" ? "Best fit" : "Best odds"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {sortJobs(jobs ?? [], sortBy, {
+                      ...previews,
+                      ...doneChecks(checks),
+                    }).map((j, i) => (
+                      <JobCard
+                        key={j.id}
+                        j={j}
+                        i={i}
+                        active={j.id === selected}
+                        check={checks[j.id]}
+                        preview={(() => {
+                          const c = checks[j.id];
+                          return c && c !== "loading" && !("error" in c)
+                            ? c
+                            : previews[j.id];
+                        })()}
+                        onClick={() => openJob(j.id)}
+                      />
+                    ))}
+                    {jobs && jobs.length === 0 && (
+                      <p className="text-sm text-muted">
+                        No matching active jobs. Try adding skills or clearing
+                        the city.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Centre: reality check */}
+                <div ref={panelRef} className="min-w-0 space-y-3">
+                  {jobs && jobs.length > 0 && (
+                    <StandSummary
+                      jobs={jobs}
+                      searched={searched}
+                      strong={strongCount}
+                      checks={{ ...previews, ...doneChecks(checks) }}
+                      onOpen={(id) => openJob(id)}
+                    />
+                  )}
+                  {current === "loading" ? (
+                    <RealitySkeleton />
+                  ) : current && "error" in current ? (
+                    <Card title="Couldn't run the Reality Check">
+                      <p className="text-sm text-bad">{current.error}</p>
+                      <button
+                        onClick={() => selected && openJob(selected)}
+                        className="mt-2 rounded-md border border-line px-3 py-1 text-sm"
+                      >
+                        Retry
+                      </button>
+                    </Card>
+                  ) : current ? (
+                    <RealityPanel
+                      r={current}
+                      voice={!!status?.voice?.configured}
+                    />
+                  ) : (
+                    <Card>
+                      <p className="text-sm text-muted">
+                        Pick a job to see your real odds.
+                      </p>
+                    </Card>
+                  )}
+                </div>
+
+                {/* Right: agent */}
+                <div className="lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4 xl:h-[calc(100vh-2rem)]">
+                  <Card
+                    title="Ask hirist"
+                    sub="AI agent over the live hirist MCP"
+                    className="flex h-[560px] flex-col xl:h-full"
+                  >
+                    <div className="min-h-0 flex-1">
+                      <AgentChat
+                        profile={profile}
+                        enabled={!!status?.llm.configured}
+                      />
+                    </div>
+                  </Card>
                 </div>
               </div>
-
-              {/* Centre: reality check */}
-              <div ref={panelRef} className="min-w-0 space-y-3">
-                {jobs && jobs.length > 0 && (
-                  <StandSummary
-                    jobs={jobs}
-                    searched={searched}
-                    strong={strongCount}
-                    checks={{ ...previews, ...doneChecks(checks) }}
-                    onOpen={(id) => openJob(id)}
-                  />
-                )}
-                {current === "loading" ? (
-                  <RealitySkeleton />
-                ) : current && "error" in current ? (
-                  <Card title="Couldn't run the Reality Check">
-                    <p className="text-sm text-bad">{current.error}</p>
-                    <button
-                      onClick={() => selected && openJob(selected)}
-                      className="mt-2 rounded-md border border-line px-3 py-1 text-sm"
-                    >
-                      Retry
-                    </button>
-                  </Card>
-                ) : current ? (
-                  <RealityPanel
-                    r={current}
-                    voice={!!status?.voice?.configured}
-                  />
-                ) : (
-                  <Card>
-                    <p className="text-sm text-muted">
-                      Pick a job to see your real odds.
-                    </p>
-                  </Card>
-                )}
-              </div>
-
-              {/* Right: agent */}
-              <div className="lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4 xl:h-[calc(100vh-2rem)]">
-                <Card
-                  title="Ask hirist"
-                  sub="AI agent over the live hirist MCP"
-                  className="flex h-[560px] flex-col xl:h-full"
-                >
-                  <div className="min-h-0 flex-1">
-                    <AgentChat
-                      profile={profile}
-                      enabled={!!status?.llm.configured}
-                    />
-                  </div>
-                </Card>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-    </div>
+            }
+          </>
+        )}
+      </div>
+    </MotionConfig>
   );
 }
 
@@ -610,11 +644,22 @@ function StandSummary({
   );
 }
 
-function StatusPill({ ok, label }: { ok?: boolean; label: string }) {
+function StatusPill({
+  ok,
+  label,
+  title,
+}: {
+  ok?: boolean;
+  label: string;
+  title?: string;
+}) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-3 py-1">
+    <span
+      title={title}
+      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel px-2.5 py-1.5"
+    >
       <i
-        className={`inline-block h-2 w-2 rounded-full ${ok ? "bg-good" : ok === false ? "bg-warn" : "bg-muted animate-pulse"}`}
+        className={`inline-block h-1.5 w-1.5 rounded-full ${ok ? "bg-good" : ok === false ? "bg-warn" : "animate-pulse bg-muted"}`}
       />
       {label}
     </span>
@@ -724,7 +769,7 @@ function JobCard({
       </div>
       {v && (
         <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold text-black"
+          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold text-on-accent"
           style={{
             background:
               v === "Apply now"
@@ -740,6 +785,27 @@ function JobCard({
     </button>
   );
 }
+
+/** Phone photos are often 4–12 MB; shrink images to ≤2000px JPEG before upload (keeps text legible, stays under body limits). */
+async function prepareUpload(file: File): Promise<File> {
+  if (!isImage(file) || file.size < 1.5 * 1024 * 1024) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.88));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file; // the server still validates and reports a clear error
+  }
+}
+
+const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+const isImage = (f: File) => /^image\/(jpe?g|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
 
 const ACCEPT =
   ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
@@ -768,12 +834,21 @@ function Landing({
 }) {
   const [drag, setDrag] = useState(false);
   const [fileErr, setFileErr] = useState<string | null>(null);
+  const [live, setLive] = useState<string | null>(null); // words being spoken right now
+  const shown = live != null ? appendParagraph(text, live) : text;
   const inputRef = useRef<HTMLInputElement>(null);
   const pick = (f?: File | null) => {
     setFileErr(null);
     if (!f) return;
-    if (!/\.(pdf|jpe?g|png|webp)$/i.test(f.name))
-      return setFileErr("Upload a PDF, JPG, PNG or WebP file.");
+    if (!isPdf(f) && !isImage(f))
+      return setFileErr(
+        /\.docx?$/i.test(f.name)
+          ? "Word files aren't supported yet. Save it as PDF and upload that."
+          : "Upload a PDF, JPG, PNG or WebP file.",
+      );
+    if (f.size === 0) return setFileErr("That file is empty.");
+    if (isPdf(f) && f.size > 4 * 1024 * 1024)
+      return setFileErr("PDF is larger than 4 MB. Export a smaller copy (text-only PDFs are usually < 500 KB).");
     if (f.size > MAX_MB * 1024 * 1024)
       return setFileErr(`File is larger than ${MAX_MB} MB.`);
     onFile(f);
@@ -785,11 +860,8 @@ function Landing({
         <br />
         <span className="text-accent">See your real odds.</span>
       </h2>
-      <p className="mx-auto mt-4 max-w-xl text-center text-muted">
-        Paste or upload your résumé (PDF, JPG). FairShot scores you the way
-        hirist ranks real applicants, shows where you&apos;d stand in the actual
-        applicant pool, whether the company ever replies, and whether the pay is
-        honest.
+      <p className="mx-auto mt-4 max-w-md text-center text-muted">
+        Your fit, rank, reply odds and fair pay on every job, from real hirist data.
       </p>
       <div
         className={`mt-8 rounded-2xl border bg-panel p-3 transition ${drag ? "border-accent ring-2 ring-accent/40" : "border-line"}`}
@@ -805,7 +877,8 @@ function Landing({
         }}
       >
         <textarea
-          value={text}
+          value={shown}
+          readOnly={live != null}
           onChange={(e) => setText(e.target.value)}
           rows={10}
           placeholder="Paste your résumé, upload a PDF / JPG, or just describe yourself: experience, stack, city, expected CTC…"
@@ -836,6 +909,7 @@ function Landing({
             enabled={voice}
             disabled={!!phase}
             onTranscript={onSpoken}
+            onLive={setLive}
             onError={setFileErr}
           />
           <button
@@ -850,8 +924,8 @@ function Landing({
           </span>
           <button
             onClick={onGo}
-            disabled={!!phase || text.trim().length < 30}
-            className="ml-auto rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-black disabled:opacity-40"
+            disabled={!!phase || live != null || text.trim().length < 30}
+            className="ml-auto rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-on-accent disabled:opacity-40"
           >
             {phase ? "Working…" : "Show my odds →"}
           </button>
@@ -885,20 +959,29 @@ function Landing({
           hiring companies
         </p>
       )}
-      <div className="mt-6 grid gap-3 md:grid-cols-4">
-        {[
-          ["Fit", "Ranked by hirist's own matching formula, not keywords"],
-          ["Your rank", "Where you'd land among the real people who applied"],
-          ["Reply odds", "How often this company actually responds"],
-          ["Honest pay", "The band vs what the market pays for your skill"],
-        ].map(([t, d]) => (
-          <div
+      <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {(
+          [
+            [Target, "Real fit", "hirist's own formula"],
+            [Users, "Your rank", "vs. actual applicants"],
+            [MessageSquareReply, "Reply odds", "does anyone answer?"],
+            [IndianRupee, "Fair pay", "band vs. market"],
+          ] as const
+        ).map(([Icon, t, d], i) => (
+          <motion.div
             key={t}
-            className="rounded-xl border border-line bg-panel/70 p-3"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.06 }}
+            whileHover={{ y: -3 }}
+            className="rounded-2xl border border-line bg-panel/70 p-4"
           >
+            <span className="mb-2 grid h-8 w-8 place-items-center rounded-lg bg-accent/15 text-accent">
+              <Icon className="h-4 w-4" />
+            </span>
             <p className="text-sm font-semibold">{t}</p>
-            <p className="mt-1 text-xs text-muted">{d}</p>
-          </div>
+            <p className="text-xs text-muted">{d}</p>
+          </motion.div>
         ))}
       </div>
     </div>

@@ -20,7 +20,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { MatchedJob, Profile } from "@/lib/types";
 import { Bar, Ring, scoreColor } from "./ui";
-import { playTts, useRecorder } from "./Voice";
+import { appendParagraph, LiveWaveform, playTts, useDictation } from "./Voice";
 
 type Q = { id: string; kind: string; question: string; focus: string; rubric: string[] };
 type Job = { id?: number; title: string; company?: string; skills?: string[] };
@@ -46,7 +46,7 @@ const KIND_STYLE: Record<string, string> = {
   technical: "bg-accent/15 text-accent",
   project: "bg-good/15 text-good",
   behavioral: "bg-warn/15 text-warn",
-  role: "bg-white/10 text-foreground",
+  role: "bg-foreground/10 text-foreground",
 };
 
 async function post<T>(url: string, body: unknown): Promise<T> {
@@ -150,7 +150,7 @@ export function Interview({
                   <button
                     key={n}
                     onClick={() => setCount(n)}
-                    className={`rounded-lg px-3.5 py-1.5 text-sm transition ${count === n ? "bg-accent font-semibold text-black" : "text-muted hover:text-foreground"}`}
+                    className={`rounded-lg px-3.5 py-1.5 text-sm transition ${count === n ? "bg-accent font-semibold text-on-accent" : "text-muted hover:text-foreground"}`}
                   >
                     {n}
                   </button>
@@ -175,7 +175,7 @@ export function Interview({
           <button
             onClick={start}
             disabled={phase === "loading"}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-black transition hover:brightness-110 disabled:opacity-60"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-on-accent transition hover:brightness-110 disabled:opacity-60"
           >
             {phase === "loading" ? (
               <>
@@ -276,14 +276,20 @@ function Session({
   const [err, setErr] = useState<string | null>(null);
   const [fb, setFb] = useState<Feedback | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
-  const rec = useRecorder(
-    (t, d) => {
-      setAnswer((a) => (a ? a + " " : "") + t);
+  // Each recording is appended as its own paragraph. Stopping never submits: the user reviews,
+  // edits or records more, then presses "Show my answers".
+  const rec = useDictation({
+    onFinal: (t, d) => {
+      setAnswer((a) => appendParagraph(a, t));
       setDuration((x) => (x ?? 0) + d);
     },
-    setErr,
-    180,
-  );
+    onError: setErr,
+    maxSec: 180,
+  });
+  const recording = rec.state === "recording";
+  const finalizing = rec.state === "finalizing";
+  const shown = recording || finalizing ? appendParagraph(answer, rec.live) : answer;
+  const words = shown.trim() ? shown.trim().split(/\s+/).length : 0;
 
   const stopAudio = () => {
     audio.current?.pause();
@@ -314,6 +320,7 @@ function Session({
   }, []);
 
   async function submit() {
+    if (busy || recording || finalizing) return;
     setErr(null);
     setBusy(true);
     stopAudio();
@@ -374,7 +381,7 @@ function Session({
       >
         <div className="pointer-events-none absolute -left-20 -top-20 h-60 w-60 rounded-full bg-accent/10 blur-3xl" />
         <div className="relative flex gap-4">
-          <InterviewerOrb speaking={speaking} listening={rec.state === "rec"} size={52} />
+          <InterviewerOrb speaking={speaking} listening={recording} size={52} />
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
               <span className={`rounded-full px-2 py-0.5 font-medium capitalize ${KIND_STYLE[q.kind] ?? KIND_STYLE.role}`}>{q.kind}</span>
@@ -395,51 +402,79 @@ function Session({
         </div>
       </motion.div>
 
-      {/* answer */}
+      {/* answer: idle → recording → review (record more / edit) → submit */}
       {!fb && (
-        <div className="rounded-3xl border border-line bg-panel p-5">
-          <div className="mb-3 flex items-center gap-3">
-            {voice &&
-              (rec.state === "rec" ? (
-                <button onClick={rec.stop} className="inline-flex items-center gap-2 rounded-full bg-bad px-4 py-2 text-sm font-semibold text-black">
-                  <Square className="h-3.5 w-3.5 fill-black" /> Stop · {rec.secs}s
-                </button>
-              ) : (
+        <div className={`rounded-3xl border bg-panel p-5 transition ${recording ? "border-bad/60 ring-2 ring-bad/20" : "border-line"}`}>
+          <div className="mb-3 flex min-h-9 flex-wrap items-center gap-3">
+            {voice && recording && (
+              <>
                 <button
-                  onClick={() => {
-                    stopAudio();
-                    rec.start();
-                  }}
-                  disabled={rec.state === "sending" || busy}
-                  className="inline-flex items-center gap-2 rounded-full bg-good px-4 py-2 text-sm font-semibold text-black transition hover:brightness-110 disabled:opacity-50"
+                  onClick={rec.stop}
+                  className="inline-flex items-center gap-2 rounded-full bg-bad px-4 py-2 text-sm font-semibold text-on-accent"
+                  aria-label="Stop recording"
                 >
-                  {rec.state === "sending" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-                  {rec.state === "sending" ? "Transcribing…" : answer ? "Record more" : "Answer by voice"}
+                  <Square className="h-3.5 w-3.5 fill-current" /> Stop recording
                 </button>
-              ))}
-            {rec.state === "rec" && <Waveform />}
-            <span className="ml-auto text-xs text-muted">{answer ? `${answer.trim().split(/\s+/).length} words` : voice ? "or type below" : "Type your answer"}</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-bad">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-bad" /> REC {fmtSecs(rec.secs)}
+                </span>
+                <LiveWaveform levels={rec.levels} />
+              </>
+            )}
+            {voice && finalizing && (
+              <span className="inline-flex items-center gap-2 text-sm text-muted">
+                <Loader2 className="h-4 w-4 animate-spin" /> Finalising transcript…
+              </span>
+            )}
+            {voice && !recording && !finalizing && (
+              <button
+                onClick={() => {
+                  stopAudio();
+                  setErr(null);
+                  rec.start();
+                }}
+                disabled={busy}
+                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-50 ${
+                  answer.trim() ? "border border-good/60 bg-good/10 text-good hover:bg-good/20" : "bg-good text-on-accent hover:brightness-110"
+                }`}
+              >
+                <Mic className="h-4 w-4" />
+                {answer.trim() ? "Record more" : "Start recording"}
+              </button>
+            )}
+            <span className="ml-auto text-xs tabular-nums text-muted">
+              {words ? `${words} words` : voice ? "or type below" : "Type your answer"}
+            </span>
           </div>
           <textarea
-            value={answer}
+            value={shown}
             onChange={(e) => setAnswer(e.target.value)}
-            rows={5}
-            placeholder="Your answer appears here as you speak. You can edit it before submitting."
-            className="w-full resize-y rounded-2xl bg-panel-2 p-3 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-accent"
+            readOnly={recording || finalizing}
+            rows={6}
+            placeholder={recording ? "Listening… start speaking" : "Your answer appears here as you speak. Edit it freely before you submit."}
+            className={`w-full resize-y rounded-2xl bg-panel-2 p-3 text-sm leading-relaxed outline-none focus:ring-1 focus:ring-accent ${recording ? "cursor-default" : ""}`}
             aria-label="Your answer"
+            aria-live={recording ? "polite" : undefined}
           />
+          {voice && recording && !rec.liveSupported && (
+            <p className="mt-2 text-xs text-muted">Live preview isn&apos;t available in this browser. Your words will appear when you stop.</p>
+          )}
+          {voice && !recording && !finalizing && answer.trim() && !busy && (
+            <p className="mt-2 text-xs text-muted">Review or edit your answer. Record more to add to it, or submit when you&apos;re ready.</p>
+          )}
           {err && <p className="mt-2 text-sm text-bad">{err}</p>}
           <div className="mt-3 flex justify-end gap-2">
-            <button onClick={onNext} className="rounded-xl px-3 py-2 text-sm text-muted hover:text-foreground">
+            <button onClick={onNext} disabled={busy} className="rounded-xl px-3 py-2 text-sm text-muted hover:text-foreground disabled:opacity-40">
               Skip
             </button>
             <button
               onClick={submit}
-              disabled={busy || rec.state !== "idle" || answer.trim().split(/\s+/).length < 3}
-              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-black disabled:opacity-40"
+              disabled={busy || recording || finalizing || answer.trim().split(/\s+/).length < 3}
+              title={recording || finalizing ? "Stop recording first" : undefined}
+              className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-40"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {busy ? "Evaluating…" : "Get feedback"}
+              {busy ? "Analysing your answer…" : "Show my answers"}
             </button>
           </div>
         </div>
@@ -450,7 +485,7 @@ function Session({
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
             <FeedbackCard fb={fb} answer={answer} voice={voice} onSpeak={speak} />
             <div className="flex justify-end">
-              <button onClick={onNext} className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-black">
+              <button onClick={onNext} className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent">
                 {idx + 1 < total ? (
                   <>
                     Next question <ArrowRight className="h-4 w-4" />
@@ -469,20 +504,7 @@ function Session({
   );
 }
 
-function Waveform() {
-  return (
-    <div className="flex h-6 items-center gap-0.5" aria-label="recording">
-      {Array.from({ length: 14 }).map((_, i) => (
-        <motion.span
-          key={i}
-          className="w-1 rounded-full bg-bad"
-          animate={{ height: [4, 8 + ((i * 7) % 16), 4] }}
-          transition={{ duration: 0.6 + (i % 4) * 0.12, repeat: Infinity, ease: "easeInOut" }}
-        />
-      ))}
-    </div>
-  );
-}
+const fmtSecs = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
 
 function FeedbackCard({ fb, answer, voice, onSpeak }: { fb: Feedback; answer: string; voice: boolean; onSpeak: (t: string) => void }) {
   const [showModel, setShowModel] = useState(false);

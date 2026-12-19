@@ -18,23 +18,24 @@ const METROS: string[][] = [
 ];
 const ANYWHERE = ["anywhere in india", "any location", "metros", "remote"];
 
-const norm = (s: string) => s.toLowerCase().trim();
+/** hirist rows can carry nulls (e.g. a job with no cities), so every string helper is null-safe. */
+const norm = (s: string | null | undefined) => (s ?? "").toString().toLowerCase().trim();
 
 function cityGroup(city: string): string[] {
   const c = norm(city);
   return METROS.find((g) => g.some((x) => c.includes(x) || x === c)) ?? [c];
 }
 
-export function locationFits(jobCities: string, workMode: string, profile: Profile): boolean {
+export function locationFits(jobCities: string | null, workMode: string | null, profile: Profile): boolean {
   const jc = norm(jobCities);
   if (workMode === "Remote" || !jc) return true;
   if (ANYWHERE.some((a) => jc.includes(a))) return true;
-  const mine = [profile.city, ...profile.preferredCities].filter(Boolean) as string[];
+  const mine = [profile.city, ...(profile.preferredCities ?? [])].filter((c): c is string => typeof c === "string" && !!c.trim());
   return mine.some((c) => cityGroup(c).some((alias) => jc.includes(alias)));
 }
 
-export function splitSkills(s: string): string[] {
-  return s
+export function splitSkills(s: string | null | undefined): string[] {
+  return (s ?? "")
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
@@ -53,7 +54,7 @@ function expFit(years: number | null, min: number | null, max: number | null, ne
 /** Job-seeker-side fit (hirist match_jobs_to_candidate weights: 45/20/15/12/8). */
 export function scoreJobForProfile(job: JobRow, profile: Profile): MatchedJob {
   const jobSkills = splitSkills(job.skills);
-  const mine = new Set(profile.skills.map(norm));
+  const mine = new Set((profile.skills ?? []).map(norm));
   const matched = jobSkills.filter((s) => mine.has(norm(s)));
   const missing = jobSkills.filter((s) => !mine.has(norm(s)));
   const skillV = jobSkills.length ? matched.length / jobSkills.length : 0;
@@ -102,7 +103,7 @@ export function scoreProfileForJob(
     cities: string[];
   },
 ) {
-  const mine = new Set(profile.skills.map(norm));
+  const mine = new Set((profile.skills ?? []).map(norm));
   const matched = job.skills.filter((s) => mine.has(norm(s.name))).map((s) => s.name);
   const must = job.skills.filter((s) => s.mustHave);
   const mustMatched = must.filter((s) => mine.has(norm(s.name)));

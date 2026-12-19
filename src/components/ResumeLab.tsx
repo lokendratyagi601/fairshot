@@ -194,7 +194,7 @@ export function ResumeLab({ profile, text, jobs, targetTitle }: { profile: Profi
           <button
             onClick={improve}
             disabled={rwBusy}
-            className="mt-2 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-black disabled:opacity-60"
+            className="mt-2 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-60"
           >
             {rwBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {rwBusy ? "Rewriting and re-scoring… (~20 s)" : "Improve my résumé"}
@@ -217,7 +217,7 @@ export function ResumeLab({ profile, text, jobs, targetTitle }: { profile: Profi
             <div className="flex flex-wrap gap-2">
               <div className="flex rounded-xl border border-line p-0.5 text-xs">
                 {(["after", "compare"] as const).map((k) => (
-                  <button key={k} onClick={() => setView(k)} className={`rounded-lg px-3 py-1.5 ${view === k ? "bg-accent font-semibold text-black" : "text-muted"}`}>
+                  <button key={k} onClick={() => setView(k)} className={`rounded-lg px-3 py-1.5 ${view === k ? "bg-accent font-semibold text-on-accent" : "text-muted"}`}>
                     {k === "after" ? "Improved" : "Before / after"}
                   </button>
                 ))}
@@ -229,7 +229,7 @@ export function ResumeLab({ profile, text, jobs, targetTitle }: { profile: Profi
           </div>
           <AnimatePresence mode="wait">
             {view === "after" ? (
-              <motion.div key="after" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="resume-md mt-5 rounded-2xl bg-white p-6 text-[13px] text-neutral-900 md:p-8">
+              <motion.div key="after" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="resume-md mt-5 rounded-2xl border border-line bg-white p-6 text-[13px] text-neutral-900 shadow-sm md:p-8">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{rw.markdown}</ReactMarkdown>
               </motion.div>
             ) : (
