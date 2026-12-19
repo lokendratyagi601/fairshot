@@ -1,12 +1,18 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { AgentChat } from "@/components/AgentChat";
+import { MicButton } from "@/components/Voice";
 import { RealityPanel, RealitySkeleton } from "@/components/RealityPanel";
 import { Card, Chip, lpa, Ring } from "@/components/ui";
 import { SAMPLE_RESUME } from "@/lib/sample";
 import type { MatchedJob, Profile, RealityCheck } from "@/lib/types";
 
-type Status = { mcp: { ok: boolean; tools?: number; error?: string }; llm: { configured: boolean; model: string } };
+type Status = {
+  mcp: { ok: boolean; tools?: number; error?: string };
+  llm: { configured: boolean; model: string };
+  voice?: { configured: boolean };
+  dataset?: { jobs: number; applications: number; companies: number; candidates: number } | null;
+};
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -22,6 +28,7 @@ export default function Home() {
   const [via, setVia] = useState<"ai" | "heuristic" | null>(null);
   const [jobs, setJobs] = useState<MatchedJob[] | null>(null);
   const [searched, setSearched] = useState(0);
+  const [strongCount, setStrongCount] = useState(0);
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -38,7 +45,7 @@ export default function Home() {
       .catch(() => setStatus(null));
   }, []);
 
-  async function analyse(file?: File) {
+  async function analyse(file?: File, spoken?: string) {
     setError(null);
     setJobs(null);
     setChecks({});
@@ -60,7 +67,7 @@ export default function Home() {
         if (p.text) setText(p.text); // show what we read, so the user can check / edit it
       } else {
         setPhase("Reading your résumé and mapping skills to hirist's vocabulary…");
-        p = await post("/api/profile", { text });
+        p = await post("/api/profile", { text: spoken ?? text });
       }
       setProfile(p.profile);
       setVia(p.via);
@@ -76,9 +83,10 @@ export default function Home() {
     setError(null);
     setPhase(`Searching live hirist jobs for ${p.skills.slice(0, 3).join(", ")}…`);
     try {
-      const r = await post<{ jobs: MatchedJob[]; searched: number }>("/api/jobs", { profile: p });
+      const r = await post<{ jobs: MatchedJob[]; searched: number; strong: number }>("/api/jobs", { profile: p });
       setJobs(r.jobs);
       setSearched(r.searched);
+      setStrongCount(r.strong);
       setChecks({});
       setPreviews({});
       if (r.jobs[0]) openJob(r.jobs[0].id, p);
@@ -134,6 +142,7 @@ export default function Home() {
         <div className="ml-auto flex flex-wrap gap-2 text-xs">
           <StatusPill ok={status?.mcp.ok} label={status?.mcp.ok ? `hirist MCP · ${status.mcp.tools} tools` : status ? "hirist MCP offline" : "connecting…"} />
           <StatusPill ok={status?.llm.configured} label={status?.llm.configured ? "Divyam LLM on" : "LLM off (rules mode)"} />
+          {status?.voice?.configured && <StatusPill ok label="ElevenLabs voice on" />}
           {profile && (
             <button
               onClick={() => {
@@ -150,7 +159,20 @@ export default function Home() {
       </header>
 
       {!profile || (!jobs && phase) ? (
-        <Landing text={text} setText={setText} onGo={() => analyse()} onFile={(f) => analyse(f)} phase={phase} error={error} />
+        <Landing
+          text={text}
+          setText={setText}
+          onGo={() => analyse()}
+          onFile={(f) => analyse(f)}
+          onSpoken={(t) => {
+            setText(t);
+            analyse(undefined, t);
+          }}
+          voice={!!status?.voice?.configured}
+          dataset={status?.dataset ?? null}
+          phase={phase}
+          error={error}
+        />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]">
           {/* Left: profile + jobs */}
@@ -239,7 +261,16 @@ export default function Home() {
           </div>
 
           {/* Centre: reality check */}
-          <div ref={panelRef} className="min-w-0">
+          <div ref={panelRef} className="min-w-0 space-y-3">
+            {jobs && jobs.length > 0 && (
+              <StandSummary
+                jobs={jobs}
+                searched={searched}
+                strong={strongCount}
+                checks={{ ...previews, ...doneChecks(checks) }}
+                onOpen={(id) => openJob(id)}
+              />
+            )}
             {current === "loading" ? (
               <RealitySkeleton />
             ) : current && "error" in current ? (
@@ -250,7 +281,7 @@ export default function Home() {
                 </button>
               </Card>
             ) : current ? (
-              <RealityPanel r={current} />
+              <RealityPanel r={current} voice={!!status?.voice?.configured} />
             ) : (
               <Card>
                 <p className="text-sm text-muted">Pick a job to see your real odds.</p>
@@ -287,6 +318,57 @@ function oddsScore(j: MatchedJob, r?: RealityCheck) {
 function sortJobs(jobs: MatchedJob[], by: "fit" | "odds", checks: Record<number, RealityCheck>) {
   if (by === "fit") return jobs;
   return [...jobs].sort((a, b) => oddsScore(b, checks[b.id]) - oddsScore(a, checks[a.id]));
+}
+
+function Stat({ k, v, sub }: { k: string; v: string; sub?: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] uppercase tracking-wider text-muted">{k}</p>
+      <p className="truncate text-lg font-semibold leading-tight">{v}</p>
+      {sub && <p className="truncate text-[11px] text-muted">{sub}</p>}
+    </div>
+  );
+}
+
+function StandSummary({
+  jobs,
+  searched,
+  strong,
+  checks,
+  onOpen,
+}: {
+  jobs: MatchedJob[];
+  searched: number;
+  strong: number;
+  checks: Record<number, RealityCheck>;
+  onOpen: (id: number) => void;
+}) {
+  const checked = jobs.filter((j) => checks[j.id]);
+  const withPool = checked.filter((j) => checks[j.id].pool.size > 0);
+  const avgBeat = withPool.length ? withPool.reduce((a, j) => a + checks[j.id].pool.percentile, 0) / withPool.length : null;
+  const withReply = checked.filter((j) => checks[j.id].company_funnel.total >= 10);
+  const avgReply = withReply.length ? withReply.reduce((a, j) => a + checks[j.id].company_funnel.heardBack, 0) / withReply.length : null;
+  const best = [...checked].sort((a, b) => oddsScore(b, checks[b.id]) - oddsScore(a, checks[a.id]))[0];
+  const gapCount = new Map<string, number>();
+  for (const j of checked) for (const g of checks[j.id].you.missingMust) gapCount.set(g, (gapCount.get(g) ?? 0) + 1);
+  const topGap = [...gapCount.entries()].sort((a, b) => b[1] - a[1])[0];
+  return (
+    <section className="rise rounded-2xl border border-accent/30 bg-gradient-to-r from-accent/10 to-transparent p-4" aria-label="Where you stand">
+      <p className="mb-3 text-sm font-semibold">Where you stand · across your top {checked.length || jobs.length} jobs</p>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Stat k="Strong fits" v={`${strong} jobs`} sub={`fit ≥ 75, of ${searched} searched`} />
+        <Stat k="Vs. real applicants" v={avgBeat != null ? `Top ${Math.max(1, Math.round((1 - avgBeat) * 100))}%` : "…"} sub="average across checked jobs" />
+        <Stat k="Companies reply" v={avgReply != null ? `${Math.round(avgReply * 100)}%` : "…"} sub="avg share of applicants heard back" />
+        <Stat k="Most-missed must-have" v={topGap ? topGap[0] : checked.length ? "None 🎉" : "…"} sub={topGap ? `missing in ${topGap[1]} of ${checked.length} jobs` : undefined} />
+      </div>
+      {best && (
+        <button onClick={() => onOpen(best.id)} className="mt-3 w-full truncate rounded-lg border border-good/40 bg-good/10 px-3 py-1.5 text-left text-sm text-good hover:bg-good/20">
+          ★ Best bet: <b>{best.title}</b> at {best.company}: fit {best.fit}
+          {checks[best.id].company_funnel.total >= 10 && `, company replies to ${Math.round(checks[best.id].company_funnel.heardBack * 100)}%`} →
+        </button>
+      )}
+    </section>
+  );
 }
 
 function StatusPill({ ok, label }: { ok?: boolean; label: string }) {
@@ -383,13 +465,19 @@ function Landing({
   setText,
   onGo,
   onFile,
+  onSpoken,
+  voice,
+  dataset,
   phase,
   error,
 }: {
+  dataset: Status["dataset"];
   text: string;
   setText: (s: string) => void;
   onGo: () => void;
   onFile: (f: File) => void;
+  onSpoken: (t: string) => void;
+  voice: boolean;
   phase: string | null;
   error: string | null;
 }) {
@@ -455,6 +543,7 @@ function Landing({
               e.target.value = "";
             }}
           />
+          <MicButton enabled={voice} disabled={!!phase} onTranscript={onSpoken} onError={setFileErr} />
           <button onClick={() => setText(SAMPLE_RESUME)} disabled={!!phase} className="rounded-lg border border-line px-3 py-2 text-sm hover:border-accent">
             Use a sample persona
           </button>
@@ -475,7 +564,15 @@ function Landing({
         )}
         {(fileErr || error) && <p className="mt-3 rounded-lg border border-bad/40 bg-bad/10 p-2 text-sm text-bad">{fileErr || error}</p>}
       </div>
-      <div className="mt-8 grid gap-3 md:grid-cols-4">
+      {dataset && (
+        <p className="mt-5 text-center text-xs text-muted">
+          Live on the hirist MCP:{" "}
+          <b className="text-foreground">{dataset.jobs.toLocaleString("en-IN")}</b> jobs ·{" "}
+          <b className="text-foreground">{dataset.applications.toLocaleString("en-IN")}</b> real applications with recruiter outcomes ·{" "}
+          <b className="text-foreground">{dataset.companies.toLocaleString("en-IN")}</b> hiring companies
+        </p>
+      )}
+      <div className="mt-6 grid gap-3 md:grid-cols-4">
         {[
           ["Fit", "Ranked by hirist's own matching formula, not keywords"],
           ["Your rank", "Where you'd land among the real people who applied"],

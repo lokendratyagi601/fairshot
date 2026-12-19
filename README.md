@@ -19,6 +19,7 @@ Job search today = send a PDF into a portal, then silence. You never know:
 | Step | What you see | Where the data comes from (hirist MCP) |
 |---|---|---|
 | **1. Paste or upload résumé** (PDF, JPG, PNG, WebP; drag and drop) | A structured profile: skills, years, city, expected CTC | PDF text via `pdf-parse`, images transcribed by the vision model, then LLM extraction → skills normalised to hirist's exact skill names via `list_reference_data` |
+| **Voice (optional)** | 🎙 "Talk instead" of uploading a PDF, and ▶ listen to your verdict. Hidden until `ELEVENLABS_API_KEY` is set | ElevenLabs Scribe (speech-to-text) + TTS |
 | **2. Jobs that fit** | ~30 active jobs ranked by a 0–100 fit score, with the reasons | Several targeted `search_jobs` calls, scored with hirist's own `match_jobs_to_candidate` formula (skills 45 / exp 20 / location 15 / pay 12 / role 8) |
 | **3. Reality Check** (per job) | **Recruiter score**: how a recruiter's screen ranks you | `get_job` + hirist's `match_candidates_to_job` formula (skills 35 / must-haves 20 / exp 20 / location 13 / pay 12) |
 | | **You vs real applicants**: your rank among the actual applicant pool, with each (anonymised) applicant coloured by what the recruiter did | `match_candidates_to_job(only_applicants=true)` |
@@ -26,6 +27,7 @@ Job search today = send a PDF into a portal, then silence. You never know:
 | | **Is the pay honest?**: job band vs the market's average max and candidates' median/p75 ask | `skill_market_insights` |
 | | **What got people shortlisted**: skills the applicants who moved forward had, ✓/✗ against yours | applicant pool × recruiter outcomes |
 | | **Verdict + next move**: Apply now / Stretch / Skip, gaps to close, a tailored application note | LLM (Divyam), grounded *only* in the numbers above |
+| **Where you stand** | Summary across your top jobs: strong fits, your average standing vs real applicants, average company reply rate, most-missed must-have, and a one-click ★ best bet | Aggregated Reality Checks |
 | **Best odds** | Re-ranks jobs by fit × the company's real reply rate. Each card shows your rank and reply % at a glance (prefetched for the top 10) | Reality Check data, no LLM cost |
 | **4. Ask hirist** | A chat agent that answers anything ("Which skills pay more in Bangalore backend roles?") and shows every tool call live | LLM tool-calling over **all 15 hirist MCP tools**, including `run_sql` |
 
@@ -78,6 +80,8 @@ node --env-file=.env.local scripts/check-integrations.mjs   # verifies Divyam + 
 | `DIVYAM_API_KEY` | for AI features | From console.preview.divyam.ai → API Keys |
 | `DIVYAM_BASE_URL` | no | Default `https://api.preview.divyam.ai/v1` |
 | `DIVYAM_MODEL` | no | Default `divyam-as/claude-opus-5-5` |
+| `ELEVENLABS_API_KEY` | optional | Enables voice intake + spoken verdict |
+| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL` | no | Defaults: a premade voice, `eleven_flash_v2_5`, `scribe_v1` |
 
 ## Deploy
 
@@ -108,6 +112,9 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelco
 Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 
 ## Known limitations
+
+- Voice features are built but **not yet tested**: they're waiting on an ElevenLabs key.
+- The phone-sized layout hasn't been visually verified. It uses responsive single-column breakpoints.
 
 - Scanned (image-only) PDFs aren't OCR'd. Upload them as JPG/PNG instead, and the vision model reads them.
 

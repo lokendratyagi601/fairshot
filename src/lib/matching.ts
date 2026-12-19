@@ -9,7 +9,7 @@ type SearchRes = { results: JobRow[]; has_more: boolean };
  * Pull a broad candidate set of active jobs from hirist via several targeted search_jobs calls
  * (skill pairs + headline text), then rank them with hirist's own fit formula.
  */
-export async function matchJobs(profile: Profile): Promise<{ jobs: MatchedJob[]; searched: number; calls: string[] }> {
+export async function matchJobs(profile: Profile): Promise<{ jobs: MatchedJob[]; searched: number; strong: number; calls: string[] }> {
   const skills = profile.skills.slice(0, 6);
   const base: Record<string, unknown> = { status: "active", limit: 30 };
   if (profile.years != null) base.experience_years = profile.years;
@@ -51,5 +51,5 @@ export async function matchJobs(profile: Profile): Promise<{ jobs: MatchedJob[];
   const scored = [...byId.values()]
     .map((j) => scoreJobForProfile(j, profile))
     .sort((a, b) => b.fit - a.fit || b.posted_on.localeCompare(a.posted_on));
-  return { jobs: scored.slice(0, 30), searched: byId.size, calls };
+  return { jobs: scored.slice(0, 30), searched: byId.size, strong: scored.filter((j) => j.fit >= 75).length, calls };
 }

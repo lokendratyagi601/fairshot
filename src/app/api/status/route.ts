@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { listTools } from "@/lib/mcp";
+import { callTool, listTools } from "@/lib/mcp";
 import { hasLlm, MODEL } from "@/lib/llm";
+import { hasVoice } from "@/lib/elevenlabs";
 
 export async function GET() {
   let mcp: { ok: boolean; tools?: number; error?: string };
@@ -9,5 +10,13 @@ export async function GET() {
   } catch (e) {
     mcp = { ok: false, error: (e as Error).message };
   }
-  return NextResponse.json({ mcp, llm: { configured: hasLlm(), model: MODEL } });
+  let dataset: Record<string, string> | null = null;
+  try {
+    dataset = await callTool<Record<string, string>>("list_reference_data", { type: "dataset_info" });
+  } catch {
+    /* optional */
+  }
+  return NextResponse.json({
+    dataset: dataset && { jobs: +dataset.jobs, applications: +dataset.applications, companies: +dataset.hiring_companies, candidates: +dataset.candidates },
+    mcp, llm: { configured: hasLlm(), model: MODEL }, voice: { configured: hasVoice() } });
 }

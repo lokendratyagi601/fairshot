@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { FunnelStats, RealityCheck } from "@/lib/types";
 import { Bar, Card, Chip, lpa, pct, Ring, scoreColor } from "./ui";
+import { ListenButton } from "./Voice";
 
 const STATUS_COLOR: Record<string, string> = {
   Shortlisted: "var(--good)",
@@ -28,7 +29,7 @@ export function RealitySkeleton() {
   );
 }
 
-export function RealityPanel({ r }: { r: RealityCheck }) {
+export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: boolean }) {
   const v = r.verdict;
   const callTone = v?.call === "Apply now" ? "var(--good)" : v?.call === "Stretch" ? "var(--warn)" : "var(--bad)";
   const beyond = Math.max(0, r.pool.total - r.pool.size);
@@ -45,6 +46,12 @@ export function RealityPanel({ r }: { r: RealityCheck }) {
                 <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-black" style={{ background: callTone }}>
                   {v.call}
                 </span>
+              )}
+              {v && (
+                <ListenButton
+                  enabled={voice}
+                  text={`${v.call}. ${v.headline}. ${v.why.join(" ")} Here's a note you could send: ${v.pitch}`.replace(/₹/g, "rupees ").replace(/\bLPA\b/g, "lakh per annum")}
+                />
               )}
             </div>
             <p className="mt-0.5 text-sm text-muted">
@@ -165,6 +172,22 @@ export function RealityPanel({ r }: { r: RealityCheck }) {
           )}
           <Pitch text={v.pitch} />
         </Card>
+      )}
+
+      {r.job.description && (
+        <details className="rounded-xl border border-line bg-panel/60 px-4 py-2 text-sm">
+          <summary className="cursor-pointer select-none text-xs text-muted">Read the job description · {r.job.functional_area ?? "role"} · posted {r.job.posted_at.slice(0, 10)}</summary>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {r.job.skills.map((k) => (
+              <Chip key={k.name} tone={r.you.matched.includes(k.name) ? "good" : k.mustHave ? "bad" : "neutral"}>
+                {k.name}
+                {k.mustHave ? " *" : ""}
+              </Chip>
+            ))}
+          </div>
+          <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground/85">{r.job.description}</p>
+          <p className="mt-1 text-[11px] text-muted">* must-have · green = you have it</p>
+        </details>
       )}
 
       <details className="rounded-xl border border-line bg-panel/60 px-4 py-2 text-xs text-muted">
