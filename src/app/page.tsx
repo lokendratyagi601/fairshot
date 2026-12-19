@@ -17,6 +17,7 @@ import type { MatchedJob, Profile, RealityCheck } from "@/lib/types";
 const Loading = () => <div className="skeleton h-64" />;
 const ResumeLab = dynamic(() => import("@/components/ResumeLab").then((m) => m.ResumeLab), { loading: Loading });
 const Interview = dynamic(() => import("@/components/Interview").then((m) => m.Interview), { loading: Loading });
+const ReferralDialog = dynamic(() => import("@/components/Referral").then((m) => m.ReferralDialog));
 const AgentChat = dynamic(() => import("@/components/AgentChat").then((m) => m.AgentChat), { loading: Loading });
 
 type Status = {
@@ -110,6 +111,7 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
   const [applications, setApplications] = useState<Application[]>([]);
   const [accountView, setAccountView] = useState<AccountView>(null);
   const [applyFor, setApplyFor] = useState<RealityCheck | null>(null);
+  const [referralFor, setReferralFor] = useState<number | null>(null);
 
   const refreshSaved = useCallback(() => {
     api<{ resumes: SavedResumeMeta[] }>("/api/resumes")
@@ -530,6 +532,7 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
                       voice={!!status?.voice?.configured}
                       applied={appliedByJob.get(current.job.id)}
                       onApply={() => setApplyFor(current)}
+                      onReferral={() => setReferralFor(current.job.id)}
                     />
                   ) : (
                     <Card>
@@ -572,6 +575,9 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
         saved={saved ?? []}
         onDeleteSaved={deleteSaved}
       />
+      {referralFor != null && profile && (
+        <ReferralDialog jobId={referralFor} profile={profile} resumeText={text} onClose={() => setReferralFor(null)} />
+      )}
       {applyFor && (
         <ApplyDialog
           r={applyFor}

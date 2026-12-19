@@ -1,6 +1,6 @@
 "use client";
 import { memo, useState } from "react";
-import { CheckCircle2, Send } from "lucide-react";
+import { CheckCircle2, Send, UserPlus } from "lucide-react";
 import type { FunnelStats, RealityCheck } from "@/lib/types";
 import { Bar, Card, Chip, lpa, pct, Ring, scoreColor } from "./ui";
 import { ListenButton } from "./Voice";
@@ -35,11 +35,13 @@ export const RealityPanel = memo(function RealityPanel({
   voice = false,
   applied,
   onApply,
+  onReferral,
 }: {
   r: RealityCheck;
   voice?: boolean;
   applied?: { appliedAt: string };
   onApply?: () => void;
+  onReferral?: () => void;
 }) {
   const v = r.verdict;
   const callTone = v?.call === "Apply now" ? "var(--good)" : v?.call === "Stretch" ? "var(--warn)" : "var(--bad)";
@@ -71,23 +73,36 @@ export const RealityPanel = memo(function RealityPanel({
             </p>
             {v && <p className="mt-2 text-[15px] font-medium">{v.headline}</p>}
           </div>
-          {onApply &&
-            (applied ? (
-              <span
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-good/15 px-3 py-2 text-sm font-semibold text-good"
-                title={`Applied on ${new Date(applied.appliedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · see My applications`}
-              >
-                <CheckCircle2 className="h-4 w-4" /> Applied ✓
-              </span>
-            ) : (
-              <button
-                onClick={onApply}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-110"
-                title="Apply and track this job"
-              >
-                <Send className="h-4 w-4" /> Apply
-              </button>
-            ))}
+          {(onApply || onReferral) && (
+            <div className="flex w-full shrink-0 gap-2 sm:w-auto sm:flex-col">
+              {onApply &&
+                (applied ? (
+                  <span
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-good/15 px-4 py-2 text-sm font-semibold text-good"
+                    title={`Applied on ${new Date(applied.appliedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · see My applications`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" /> Applied ✓
+                  </span>
+                ) : (
+                  <button
+                    onClick={onApply}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-110"
+                    title="Apply and track this job"
+                  >
+                    <Send className="h-4 w-4" /> Apply
+                  </button>
+                ))}
+              {onReferral && (
+                <button
+                  onClick={onReferral}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-accent/60 bg-accent/10 px-4 py-2 text-sm font-semibold text-accent transition hover:bg-accent/20"
+                  title="Find people at this company and draft a referral request"
+                >
+                  <UserPlus className="h-4 w-4" /> Get referral
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {v && v.why.length > 0 && (
           <details className="mt-3">
