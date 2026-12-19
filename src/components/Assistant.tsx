@@ -57,7 +57,7 @@ export function Assistant({ profile, enabled }: { profile: Profile | null; enabl
             </button>
           </header>
           <div className="min-h-0 flex-1">
-            <AgentChat profile={profile} enabled={enabled} />
+            <AgentChat profile={profile} enabled={enabled} open={open} />
           </div>
         </motion.section>
       )}

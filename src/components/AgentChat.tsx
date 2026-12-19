@@ -14,11 +14,16 @@ const SUGGESTIONS = [
   "What should I learn next to earn more?",
 ];
 
-export function AgentChat({ profile, enabled }: { profile: Profile | null; enabled: boolean }) {
+export function AgentChat({ profile, enabled, open = true }: { profile: Profile | null; enabled: boolean; open?: boolean }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // put the cursor in the box when the window opens (not on touch screens, where it would pop the keyboard)
+  useEffect(() => {
+    if (open && matchMedia("(hover: hover)").matches) inputRef.current?.focus({ preventScroll: true });
+  }, [open]);
   useEffect(() => {
     if (turns.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [turns]);
@@ -167,6 +172,7 @@ export function AgentChat({ profile, enabled }: { profile: Profile | null; enabl
       >
         <div className="flex items-end gap-2 rounded-2xl border border-line bg-panel-2 p-1.5 pl-3 focus-within:border-accent">
           <textarea
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {

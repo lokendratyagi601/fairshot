@@ -14,7 +14,7 @@ export async function PATCH(req: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
   const b = (await req.json().catch(() => ({}))) as { firstName?: string; lastName?: string; mobile?: string };
-  const patch = { firstName: String(b.firstName ?? ""), lastName: String(b.lastName ?? ""), mobile: String(b.mobile ?? "") };
+  const patch = { firstName: String(b.firstName ?? user.firstName), lastName: String(b.lastName ?? user.lastName), mobile: String(b.mobile ?? user.mobile) };
   const fields: Record<string, string> = {};
   const f = nameError(patch.firstName, "First name");
   const l = nameError(patch.lastName, "Last name");

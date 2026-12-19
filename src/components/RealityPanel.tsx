@@ -262,8 +262,12 @@ function Pitch({ text }: { text: string }) {
         <p className="text-xs uppercase tracking-wider text-muted">Application note</p>
         <button
           className="rounded-md border border-line px-2 py-0.5 text-xs hover:border-accent"
-          onClick={() => {
-            navigator.clipboard?.writeText(text);
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(text);
+            } catch {
+              return; // nothing copied: don't claim it was
+            }
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}

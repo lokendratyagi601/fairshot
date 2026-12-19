@@ -812,13 +812,15 @@ function StandSummary({
           v={
             avgBeat != null
               ? `Top ${Math.max(1, Math.round((1 - avgBeat) * 100))}%`
-              : "…"
+              : checked.length
+                ? "—"
+                : "…"
           }
           sub="average across checked jobs"
         />
         <Stat
           k="Companies reply"
-          v={avgReply != null ? `${Math.round(avgReply * 100)}%` : "…"}
+          v={avgReply != null ? `${Math.round(avgReply * 100)}%` : checked.length ? "—" : "…"}
           sub="avg share of applicants heard back"
         />
         <Stat
@@ -1202,7 +1204,7 @@ function Landing({
                   ? isPdf({ name: reading, type: "" } as File)
                     ? " · reading PDF…"
                     : " · reading image with AI (≈15 s)…"
-                  : ` · uploaded and read ✓ · ${text.trim().split(/\s+/).length} words`}
+                  : ` · ${meta?.source === "pdf" || meta?.source === "image" ? "uploaded and read" : "ready"} ✓ · ${text.trim().split(/\s+/).filter(Boolean).length} words`}
               </span>
             </span>
             {!reading && (

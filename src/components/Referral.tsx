@@ -169,6 +169,16 @@ function EmployeeCard({
   const [err, setErr] = useState<string | null>(null);
   const status = record?.status;
 
+  /** Saves the tracker row; a failed save is shown on the card instead of being lost. */
+  async function persist(next: ReferralStatus, message: string) {
+    setErr(null);
+    try {
+      await onSave(next, message);
+    } catch (x) {
+      setErr(`Couldn't save: ${(x as Error).message}`);
+    }
+  }
+
   async function generate() {
     setBusy(true);
     setErr(null);
@@ -207,7 +217,7 @@ function EmployeeCard({
         </div>
         <select
           value={status ?? ""}
-          onChange={(ev) => ev.target.value && onSave(ev.target.value as ReferralStatus, msg)}
+          onChange={(ev) => ev.target.value && persist(ev.target.value as ReferralStatus, msg)}
           aria-label={`Referral status for ${e.name}`}
           title="Update the status yourself as things progress"
           className={`shrink-0 rounded-full border-0 px-2.5 py-1 text-[11px] font-semibold outline-none ${status ? STATUS_TONE[status] : "bg-panel text-muted"}`}
@@ -247,7 +257,7 @@ function EmployeeCard({
           <textarea
             value={msg}
             onChange={(ev) => setMsg(ev.target.value)}
-            onBlur={() => msg !== record?.message && onSave(status ?? "Message drafted", msg)}
+            onBlur={() => msg !== record?.message && persist(status ?? "Message drafted", msg)}
             rows={7}
             aria-label={`Referral message to ${e.name}`}
             className="w-full rounded-xl border border-line bg-panel p-3 text-sm leading-relaxed outline-none focus:border-accent"
@@ -255,7 +265,12 @@ function EmployeeCard({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               onClick={async () => {
-                await navigator.clipboard.writeText(msg);
+                try {
+                  await navigator.clipboard.writeText(msg);
+                } catch {
+                  setErr("Couldn't copy automatically. Select the message and copy it.");
+                  return;
+                }
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               }}
@@ -268,7 +283,7 @@ function EmployeeCard({
             </button>
             {(!status || status === "Identified" || status === "Message drafted") && (
               <button
-                onClick={() => onSave("Contacted", msg)}
+                onClick={() => persist("Contacted", msg)}
                 title="Mark as contacted once you've sent it on LinkedIn"
                 className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-good/15 px-3 py-1.5 text-xs font-semibold text-good hover:bg-good/25"
               >

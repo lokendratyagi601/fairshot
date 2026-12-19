@@ -12,6 +12,6 @@ export async function POST(req: Request) {
     return NextResponse.json(await matchJobs(profile));
   } catch (e) {
     console.error("[api/jobs]", e);
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ error: e instanceof SyntaxError ? "Invalid request." : (e as Error).message }, { status: e instanceof SyntaxError ? 400 : 500 });
   }
 }

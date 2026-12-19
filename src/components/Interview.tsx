@@ -123,7 +123,7 @@ export function Interview({
               onChange={(e) => setTarget(e.target.value)}
               className="w-full appearance-none rounded-xl border border-line bg-panel-2 py-2.5 pl-9 pr-9 text-sm outline-none focus:border-accent"
             >
-              {jobs.slice(0, 15).map((j) => (
+              {[...jobs.slice(0, 15), ...jobs.slice(15).filter((j) => String(j.id) === target)].map((j) => (
                 <option key={j.id} value={j.id}>
                   {j.title} · {j.company} · fit {j.fit}
                 </option>

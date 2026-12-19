@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
   const b = (await req.json().catch(() => ({}))) as { filename?: string; source?: SavedResume["source"]; text?: string; profile?: Profile };
-  if (!b.text || b.text.trim().length < 30 || !b.profile) return NextResponse.json({ error: "Nothing to save yet." }, { status: 400 });
+  if (typeof b.text !== "string" || b.text.trim().length < 30 || !b.profile || typeof b.profile !== "object" || !Array.isArray(b.profile.skills)) return NextResponse.json({ error: "Nothing to save yet." }, { status: 400 });
   const sources = ["pdf", "image", "text", "paste", "voice"] as const;
   const doc = await saveResume(user.id, {
     filename: String(b.filename || "Pasted résumé").slice(0, 120),

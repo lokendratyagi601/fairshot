@@ -20,7 +20,10 @@ ${profile ? `The user's profile: ${JSON.stringify({ headline: profile.headline, 
 export async function POST(req: Request) {
   const user = await requireUser();
   if (user instanceof Response) return user;
-  const { messages, profile } = (await req.json()) as { messages: ChatMsg[]; profile: Profile | null };
+  const body = (await req.json().catch(() => null)) as { messages?: ChatMsg[]; profile?: Profile | null } | null;
+  const messages = Array.isArray(body?.messages) ? body.messages.filter((m) => m && typeof m.content === "string") : [];
+  const profile = body?.profile ?? null;
+  if (!messages.length) return Response.json({ error: "Ask a question first." }, { status: 400 });
   const enc = new TextEncoder();
 
   const stream = new ReadableStream({

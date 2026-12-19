@@ -76,7 +76,7 @@ export function AuthScreen({ onAuthed, notice }: { onAuthed: (u: User) => void; 
               {mode === "signin" ? <SignIn onAuthed={onAuthed} toSignUp={() => setMode("signup")} /> : <SignUp onAuthed={onAuthed} toSignIn={() => setMode("signin")} />}
             </motion.div>
           </AnimatePresence>
-          <p className="mt-6 text-center text-[11px] text-muted">Demo accounts: no email or OTP verification. Identity isn&apos;t verified.</p>
+          <p className="mt-6 text-center text-[11px] text-muted">Email and mobile number aren&apos;t verified by OTP yet.</p>
         </section>
       </main>
     </div>

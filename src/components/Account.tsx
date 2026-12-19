@@ -164,7 +164,7 @@ export function AccountDialogs({
         <Row k="Member since" v={fmtDate(user.createdAt)} />
         <Row k="Saved résumés" v={saved.length} />
         <Row k="Applications tracked" v={applications.length} />
-        <Row k="Verification" v={<span className="text-warn">Demo account · not verified</span>} />
+        <Row k="Verification" v={<span className="text-muted">Email not verified</span>} />
         <button onClick={() => setView("edit")} className="mt-5 w-full rounded-xl bg-accent py-2.5 text-sm font-semibold text-on-accent hover:brightness-110">
           Edit profile
         </button>
@@ -300,9 +300,11 @@ function SettingsDialog({ onClose, saved, onDeleteSaved }: { onClose: () => void
 
 function LogoutDialog({ onClose, onSignedOut }: { onClose: () => void; onSignedOut: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   return (
     <Modal title="Log out?" onClose={onClose}>
       <p className="text-sm text-muted">Your saved résumés and applications stay in your account.</p>
+      {err && <p className="mt-3 text-sm text-bad">{err}</p>}
       <div className="mt-6 flex justify-end gap-2">
         <button onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-muted hover:text-foreground">
           Cancel
@@ -311,8 +313,15 @@ function LogoutDialog({ onClose, onSignedOut }: { onClose: () => void; onSignedO
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            await api("/api/auth/signout", { method: "POST" }).catch(() => {});
-            onSignedOut();
+            setErr(null);
+            try {
+              await api("/api/auth/signout", { method: "POST" });
+              onSignedOut();
+            } catch (e) {
+              // the server session is still alive: say so instead of pretending we logged out
+              setErr(`Couldn't log out: ${(e as Error).message}`);
+              setBusy(false);
+            }
           }}
           className="rounded-xl bg-bad px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-60"
         >

@@ -11,7 +11,8 @@ export async function GET() {
   try {
     mcp = { ok: true, tools: (await listTools()).length };
   } catch (e) {
-    mcp = { ok: false, error: (e as Error).message };
+    console.error("[api/status] job data service", (e as Error).message);
+    mcp = { ok: false, error: "Job data service unavailable." };
   }
   let dataset: Record<string, string> | null = null;
   try {

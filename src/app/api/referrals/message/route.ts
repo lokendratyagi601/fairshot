@@ -13,7 +13,9 @@ export async function POST(req: Request) {
   if (user instanceof Response) return user;
   const b = (await req.json().catch(() => ({}))) as { jobId?: number; employee?: Employee; profile?: Profile; resumeText?: string };
   if (!Number.isInteger(b.jobId) || !b.employee || !b.profile) return NextResponse.json({ error: "Missing details." }, { status: 400 });
-  const job = await loadJob(b.jobId as number);
+  if (!Array.isArray(b.profile.skills)) return NextResponse.json({ error: "Missing details." }, { status: 400 });
+  const job = await loadJob(b.jobId as number).catch(() => null);
+  if (!job) return NextResponse.json({ error: "Couldn't load that job. Try again in a moment." }, { status: 502 });
   const e = b.employee;
   const p = b.profile;
   const first = (e.name || "there").split(" ")[0];

@@ -14,6 +14,6 @@ export async function POST(req: Request) {
     return NextResponse.json(await analyseResume(text, profile, jobSkills));
   } catch (e) {
     console.error("[api/resume/analyze]", e);
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return NextResponse.json({ error: e instanceof SyntaxError ? "Invalid request." : (e as Error).message }, { status: e instanceof SyntaxError ? 400 : 500 });
   }
 }
