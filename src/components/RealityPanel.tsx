@@ -55,7 +55,7 @@ export const RealityPanel = memo(function RealityPanel({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold leading-tight">{r.job.title}</h2>
-              {v && (
+              {v && !applied && (
                 <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-on-accent" style={{ background: callTone }}>
                   {v.call}
                 </span>
