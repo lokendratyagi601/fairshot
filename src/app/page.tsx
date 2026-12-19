@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { appendParagraph, MicButton } from "@/components/Voice";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { Assistant } from "@/components/Assistant";
+import { RankToggle } from "@/components/RankToggle";
 import { AuthScreen, Logo } from "@/components/Auth";
 import { AccountDialogs, AccountMenu, type AccountView, Modal } from "@/components/Account";
 import { MotionConfig } from "motion/react";
@@ -18,7 +20,6 @@ const Loading = () => <div className="skeleton h-64" />;
 const ResumeLab = dynamic(() => import("@/components/ResumeLab").then((m) => m.ResumeLab), { loading: Loading });
 const Interview = dynamic(() => import("@/components/Interview").then((m) => m.Interview), { loading: Loading });
 const ReferralDialog = dynamic(() => import("@/components/Referral").then((m) => m.ReferralDialog));
-const AgentChat = dynamic(() => import("@/components/AgentChat").then((m) => m.AgentChat), { loading: Loading });
 
 type Status = {
   mcp: { ok: boolean; tools?: number; error?: string };
@@ -366,7 +367,7 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
             {
               <div
                 hidden={tab !== "odds"}
-                className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_380px]"
+                className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]"
               >
                 {/* Left: profile + jobs */}
                 <div className="min-w-0 space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto scroll-thin lg:pr-1">
@@ -447,32 +448,10 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
                       {error}
                     </p>
                   )}
-                  <div className="flex items-center gap-2 px-1">
-                    <p className="flex-1 text-xs text-muted">
-                      {phase ??
-                        `Top ${jobs?.length ?? 0} of ${searched} live jobs`}
-                    </p>
-                    <div
-                      className="flex rounded-lg border border-line text-[11px]"
-                      role="group"
-                      aria-label="Rank jobs by"
-                    >
-                      {(["fit", "odds"] as const).map((k) => (
-                        <button
-                          key={k}
-                          onClick={() => setSortBy(k)}
-                          className={`px-2 py-1 ${sortBy === k ? "rounded-lg bg-accent font-semibold text-on-accent" : "text-muted"}`}
-                          title={
-                            k === "odds"
-                              ? "Fit × how often the company actually replies"
-                              : "Fit score: skills, experience, location, pay, role"
-                          }
-                        >
-                          {k === "fit" ? "Best fit" : "Best odds"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <p className="px-1 text-xs text-muted">
+                    {phase ?? `Top ${jobs?.length ?? 0} of ${searched} live jobs`}
+                  </p>
+                  <RankToggle value={sortBy} onChange={setSortBy} />
                   <div className="space-y-2">
                     {sortJobs(jobs ?? [], sortBy, {
                       ...previews,
@@ -543,21 +522,6 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
                   )}
                 </div>
 
-                {/* Right: agent */}
-                <div className="lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4 xl:h-[calc(100vh-2rem)]">
-                  <Card
-                    title="Ask FairShot"
-                    sub="AI agent over live job-market data"
-                    className="flex h-[560px] flex-col xl:h-full"
-                  >
-                    <div className="min-h-0 flex-1">
-                      <AgentChat
-                        profile={profile}
-                        enabled={!!status?.llm.configured}
-                      />
-                    </div>
-                  </Card>
-                </div>
               </div>
             }
           </>
@@ -565,6 +529,8 @@ function Workspace({ user, setUser, onSignedOut }: { user: User; setUser: (u: Us
       </div>
       <div className="h-16" aria-hidden />
       <AccountMenu user={user} onOpen={setAccountView} />
+      {/* one assistant per signed-in user: survives tab switches and Home; resets on account switch */}
+      <Assistant profile={profile} enabled={!!status?.llm.configured} />
       <AccountDialogs
         view={accountView}
         setView={setAccountView}
@@ -653,7 +619,10 @@ function doneChecks(
   return out;
 }
 
-/** "Best odds" = fit discounted by the company's real reply rate (jobs not yet checked keep a neutral 25%). */
+/**
+ * "Shortlist potential" (an estimate, not a probability): fit × where you'd rank among the job's real
+ * applicants × how often the company moves applicants forward. Jobs not yet checked use neutral values.
+ */
 function oddsScore(j: MatchedJob, r?: RealityCheck) {
   const reply =
     r && r.company_funnel.total >= 10 ? r.company_funnel.heardBack : 0.25;

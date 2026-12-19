@@ -173,3 +173,35 @@ select option {
     outline-offset: 2px;
   }
 }
+
+/* Floating assistant: glossy orb that follows the theme's accent. */
+.assistant-orb {
+  background:
+    radial-gradient(120% 120% at 30% 20%, rgb(255 255 255 / 0.45), transparent 45%),
+    linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #c026d3));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.5),
+    0 8px 24px -6px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.assistant-launcher {
+  animation: assistant-glow 3.2s ease-in-out infinite;
+}
+.assistant-launcher:hover {
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.55),
+    0 10px 32px -4px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+@keyframes assistant-glow {
+  0%, 100% { box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.5), 0 8px 24px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+  50% { box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.5), 0 8px 30px -2px color-mix(in srgb, var(--accent) 80%, transparent); }
+}
+.typing-dot {
+  animation: typing 1s ease-in-out infinite;
+}
+@keyframes typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-3px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-launcher, .typing-dot { animation: none; }
+}
