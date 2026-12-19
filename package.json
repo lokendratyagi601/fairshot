@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "openai": "^6.49.0",
     "pdf-parse": "^1.1.1",

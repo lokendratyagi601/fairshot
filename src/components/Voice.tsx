@@ -1,17 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/** Records the mic and returns an ElevenLabs transcript. */
-export function MicButton({ enabled, disabled, onTranscript, onError }: { enabled: boolean; disabled?: boolean; onTranscript: (t: string) => void; onError: (m: string) => void }) {
+/** Mic recording → ElevenLabs transcript. Shared by the landing page and the mock interview. */
+export function useRecorder(onTranscript: (text: string, durationSec: number) => void, onError: (m: string) => void, maxSec = 120) {
   const [state, setState] = useState<"idle" | "rec" | "sending">("idle");
   const [secs, setSecs] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startedAt = useRef(0);
 
-  useEffect(() => () => {
-    if (timer.current) clearInterval(timer.current);
-    rec.current?.stream.getTracks().forEach((t) => t.stop());
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearInterval(timer.current);
+      rec.current?.stream.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
 
   async function start() {
     try {
@@ -22,6 +26,7 @@ export function MicButton({ enabled, disabled, onTranscript, onError }: { enable
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         if (timer.current) clearInterval(timer.current);
+        const duration = (Date.now() - startedAt.current) / 1000;
         setState("sending");
         try {
           const fd = new FormData();
@@ -30,7 +35,7 @@ export function MicButton({ enabled, disabled, onTranscript, onError }: { enable
           const res = await fetch("/api/voice/stt", { method: "POST", body: fd });
           const data = await res.json();
           if (!res.ok || data.error) throw new Error(data.error ?? `HTTP ${res.status}`);
-          onTranscript(data.text);
+          onTranscript(data.text, duration);
         } catch (e) {
           onError((e as Error).message);
         } finally {
@@ -38,35 +43,50 @@ export function MicButton({ enabled, disabled, onTranscript, onError }: { enable
         }
       };
       rec.current = mr;
+      startedAt.current = Date.now();
       mr.start();
       setSecs(0);
       setState("rec");
       timer.current = setInterval(() => {
         setSecs((s) => {
-          if (s + 1 >= 90 && mr.state === "recording") mr.stop();
+          if (s + 1 >= maxSec && mr.state === "recording") mr.stop();
           return s + 1;
         });
       }, 1000);
     } catch {
-      onError("Microphone permission was denied or no mic was found.");
+      onError("Microphone permission was denied or no mic was found. You can type your answer instead.");
     }
   }
+  const stop = () => rec.current?.state === "recording" && rec.current.stop();
+  return { state, secs, start, stop };
+}
 
+export function MicButton({ enabled, disabled, onTranscript, onError }: { enabled: boolean; disabled?: boolean; onTranscript: (t: string) => void; onError: (m: string) => void }) {
+  const r = useRecorder((t) => onTranscript(t), onError, 90);
   if (!enabled) return null; // voice is optional: hidden until ELEVENLABS_API_KEY is set
-  return state === "rec" ? (
-    <button onClick={() => rec.current?.stop()} className="inline-flex items-center gap-2 rounded-lg bg-bad px-3 py-2 text-sm font-semibold text-black">
-      <span className="h-2 w-2 animate-pulse rounded-full bg-black" /> Stop · {secs}s
+  return r.state === "rec" ? (
+    <button onClick={r.stop} className="inline-flex items-center gap-2 rounded-lg bg-bad px-3 py-2 text-sm font-semibold text-black">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-black" /> Stop · {r.secs}s
     </button>
   ) : (
     <button
-      onClick={start}
-      disabled={disabled || state === "sending"}
+      onClick={r.start}
+      disabled={disabled || r.state === "sending"}
       className="rounded-lg border border-good/60 bg-good/10 px-3 py-2 text-sm text-good hover:bg-good/20 disabled:opacity-50"
       title="Speak for ~30 s: experience, stack, city, expected CTC. Transcribed by ElevenLabs."
     >
-      {state === "sending" ? "Transcribing…" : "🎙 Talk instead"}
+      {r.state === "sending" ? "Transcribing…" : "🎙 Talk instead"}
     </button>
   );
+}
+
+/** Fetches ElevenLabs speech for `text` and plays it. Resolves with the audio element once playback starts. */
+export async function playTts(text: string): Promise<HTMLAudioElement> {
+  const res = await fetch("/api/voice/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `HTTP ${res.status}`);
+  const audio = new Audio(URL.createObjectURL(await res.blob()));
+  await audio.play();
+  return audio;
 }
 
 /** Plays text through ElevenLabs TTS. */
