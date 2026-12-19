@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import type OpenAI from "openai";
 import { callToolText, listTools } from "@/lib/mcp";
 import { hasLlm, llm, MODEL } from "@/lib/llm";
@@ -13,9 +14,12 @@ Answer the user's job-search questions by calling the hirist tools — never gue
 (MySQL 8, read-only; call describe_schema first if unsure of columns) for anything they don't cover. Keep tool calls focused (limit results).
 Never reveal individual candidates' names or personal details — talk about applicants only in aggregate.
 Answer in concise markdown: a one-line takeaway first, then bullets or a small table with the real numbers, salaries in LPA.
+In your answer never name the data platform, its MCP or its tools; refer to it as "live job-market data".
 ${profile ? `The user's profile: ${JSON.stringify({ headline: profile.headline, years: profile.years, city: profile.city, preferredCities: profile.preferredCities, expectedCtc: profile.expectedCtc, skills: profile.skills })}` : ""}`;
 
 export async function POST(req: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   const { messages, profile } = (await req.json()) as { messages: ChatMsg[]; profile: Profile | null };
   const enc = new TextEncoder();
 

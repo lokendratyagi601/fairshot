@@ -143,3 +143,33 @@ select option {
   #print-resume, #print-resume * { visibility: visible; }
   #print-resume { display: block !important; position: absolute; inset: 0 auto auto 0; width: 100%; padding: 24px 32px; color: #111; background: #fff; font-size: 12px; }
 }
+
+/* Interaction affordances: everything clickable shows a pointer, disabled controls say so, keyboard focus is visible. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="radio"]:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"],
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+  textarea[readonly] {
+    cursor: default;
+  }
+  :where(button, a, summary, [role="tab"], [role="menuitem"], [role="radio"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

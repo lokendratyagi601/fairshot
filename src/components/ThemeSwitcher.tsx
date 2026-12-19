@@ -4,7 +4,7 @@ import { Check, Moon, Sparkles, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export type ThemeName = "light" | "dark" | "aurora";
-const THEMES: { key: ThemeName; label: string; icon: typeof Sun; preview: { bg: string; card: string; accent: string; text: string } }[] = [
+export const THEMES: { key: ThemeName; label: string; icon: typeof Sun; preview: { bg: string; card: string; accent: string; text: string } }[] = [
   { key: "light", label: "Light", icon: Sun, preview: { bg: "#f6f7fb", card: "#ffffff", accent: "#4f6bff", text: "#0f172a" } },
   { key: "dark", label: "Dark", icon: Moon, preview: { bg: "#0b0d12", card: "#181c25", accent: "#7c9cff", text: "#e7e9ee" } },
   {
@@ -15,14 +15,14 @@ const THEMES: { key: ThemeName; label: string; icon: typeof Sun; preview: { bg: 
   },
 ];
 
-function applyTheme(t: ThemeName) {
+export function applyTheme(t: ThemeName) {
   document.documentElement.setAttribute("data-theme", t);
   try {
     localStorage.setItem("fairshot-theme", t);
   } catch {}
 }
 
-function current(): ThemeName {
+export function currentTheme(): ThemeName {
   if (typeof document === "undefined") return "light";
   return (document.documentElement.dataset.theme as ThemeName) || "light";
 }
@@ -34,7 +34,7 @@ export function ThemeSwitcher() {
 
   useEffect(() => {
     // sync with what the pre-paint script applied (localStorage or system preference)
-    setTheme(current()); // eslint-disable-line react-hooks/set-state-in-effect
+    setTheme(currentTheme()); // eslint-disable-line react-hooks/set-state-in-effect
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", close);

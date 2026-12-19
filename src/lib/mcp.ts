@@ -48,12 +48,12 @@ export async function callTool<T = unknown>(name: string, args: Record<string, u
     clientPromise = null;
     const client = await connect();
     result = await client.callTool({ name, arguments: args }).catch((err) => {
-      throw new McpToolError(`hirist MCP ${name} failed: ${(err as Error).message ?? e}`);
+      throw new McpToolError(`Job data service (${name}) failed: ${(err as Error).message ?? e}`);
     });
   }
   const content = (result.content ?? []) as { type: string; text?: string }[];
   const text = content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
-  if (result.isError) throw new McpToolError(`hirist MCP ${name}: ${text}`);
+  if (result.isError) throw new McpToolError(`Job data service (${name}): ${text}`);
   let value: unknown;
   try {
     value = JSON.parse(text);

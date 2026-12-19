@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { memo, useState } from "react";
+import { CheckCircle2, Send } from "lucide-react";
 import type { FunnelStats, RealityCheck } from "@/lib/types";
 import { Bar, Card, Chip, lpa, pct, Ring, scoreColor } from "./ui";
 import { ListenButton } from "./Voice";
@@ -24,12 +25,22 @@ export function RealitySkeleton() {
         <div className="skeleton h-40" />
       </div>
       <div className="skeleton h-32" />
-      <p className="text-center text-xs text-muted">Pulling the job, its real applicant pool, the company&apos;s reply history and market pay from hirist…</p>
+      <p className="text-center text-xs text-muted">Pulling the job, its real applicant pool, the company&apos;s reply history and market pay…</p>
     </div>
   );
 }
 
-export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: boolean }) {
+export const RealityPanel = memo(function RealityPanel({
+  r,
+  voice = false,
+  applied,
+  onApply,
+}: {
+  r: RealityCheck;
+  voice?: boolean;
+  applied?: { appliedAt: string };
+  onApply?: () => void;
+}) {
   const v = r.verdict;
   const callTone = v?.call === "Apply now" ? "var(--good)" : v?.call === "Stretch" ? "var(--warn)" : "var(--bad)";
   const beyond = Math.max(0, r.pool.total - r.pool.size);
@@ -60,6 +71,23 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
             </p>
             {v && <p className="mt-2 text-[15px] font-medium">{v.headline}</p>}
           </div>
+          {onApply &&
+            (applied ? (
+              <span
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-good/15 px-3 py-2 text-sm font-semibold text-good"
+                title={`Applied on ${new Date(applied.appliedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · see My applications`}
+              >
+                <CheckCircle2 className="h-4 w-4" /> Applied ✓
+              </span>
+            ) : (
+              <button
+                onClick={onApply}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:brightness-110"
+                title="Apply and track this job"
+              >
+                <Send className="h-4 w-4" /> Apply
+              </button>
+            ))}
         </div>
         {v && v.why.length > 0 && (
           <details className="mt-3">
@@ -78,7 +106,7 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
 
       <div className="grid gap-3 lg:grid-cols-2">
         {/* Recruiter score breakdown */}
-        <Card title="Recruiter score" sub="hirist's own ranking formula">
+        <Card title="Recruiter score" sub="The ranking formula recruiters see">
           <div className="space-y-2.5">
             {r.you.parts.map((p) => (
               <div key={p.key}>
@@ -189,7 +217,7 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
       )}
 
       <details className="rounded-xl border border-line bg-panel/60 px-4 py-2 text-xs text-muted">
-        <summary className="cursor-pointer select-none">Under the hood: {r.mcpCalls.length} hirist MCP calls for this check</summary>
+        <summary className="cursor-pointer select-none">Under the hood: {r.mcpCalls.length} live data calls for this check</summary>
         <ul className="mt-2 space-y-1 font-mono">
           {r.mcpCalls.map((c, i) => (
             <li key={i} className="break-all">
@@ -200,7 +228,7 @@ export function RealityPanel({ r, voice = false }: { r: RealityCheck; voice?: bo
       </details>
     </div>
   );
-}
+});
 
 function MiniStat({ v, k, tone }: { v: string; k: string; tone?: "good" }) {
   return (

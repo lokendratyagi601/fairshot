@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { extractProfile } from "@/lib/profile";
 import { ResumeFileError, resumeFileToText } from "@/lib/resumeFile";
@@ -6,6 +7,8 @@ export const maxDuration = 120;
 
 /** Accepts JSON { text } or multipart form-data with a `file` (PDF / JPG / PNG / WebP / TXT). */
 export async function POST(req: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   try {
     let text: string;
     let source: "paste" | "pdf" | "image" | "text" = "paste";

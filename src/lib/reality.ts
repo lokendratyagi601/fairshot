@@ -140,7 +140,7 @@ function ruleVerdict(r: RealityCheck): Verdict {
   const s = r.you.score;
   const call: Verdict["call"] = s >= 70 && r.you.missingMust.length <= 1 ? "Apply now" : s >= 50 ? "Stretch" : "Skip";
   const why = [
-    `You score ${s}/100 on hirist's own recruiter formula${r.pool.size ? `, ahead of ${pct(r.pool.percentile)} of ${r.pool.size} real applicants` : ""}.`,
+    `You score ${s}/100 on the recruiter ranking formula${r.pool.size ? `, ahead of ${pct(r.pool.percentile)} of ${r.pool.size} real applicants` : ""}.`,
     r.company_funnel.total
       ? `${r.job.company} has acted on ${pct(r.company_funnel.heardBack)} of ${r.company_funnel.total} applications; ${pct(r.company_funnel.silent)} never heard back.`
       : `No application history for ${r.job.company} yet.`,
@@ -179,7 +179,7 @@ async function verdict(profile: Profile, r: RealityCheck): Promise<Verdict> {
       thisJobPayBandLpa: [r.pay.job_min, r.pay.job_max],
     };
     const v = await llmJson<Omit<Verdict, "ai">>(
-      `You are FairShot, a blunt, kind career analyst for Indian techies. Using ONLY the facts given (real hirist data), decide whether this person should apply.
+      `You are FairShot, a blunt, kind career analyst for Indian techies. Using ONLY the facts given (real job-market data), decide whether this person should apply. Never name the data platform; say "market data" instead.
 Attribute every number to the right source (this job, this company, or the market for the skill). Never invent skills or experience the candidate didn't list.
 Return {"call": "Apply now"|"Stretch"|"Skip", "headline": string (<=12 words), "why": string[] (3 bullets, each cites a specific number from the facts),
 "gaps": string[] (max 4 concrete things to fix or learn, most important first), "pitch": string (a 2-3 sentence application note in first person that leads with

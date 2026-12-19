@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { generateQuestions, loadJob, type JobContext } from "@/lib/interview";
 import type { Profile } from "@/lib/types";
@@ -5,6 +6,8 @@ import type { Profile } from "@/lib/types";
 export const maxDuration = 120;
 
 export async function POST(req: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   try {
     const { profile, resumeText = "", jobId, role, count = 4 } = (await req.json()) as {
       profile: Profile;

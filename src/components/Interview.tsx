@@ -140,7 +140,7 @@ export function Interview({
               className="mt-2 w-full rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-sm outline-none focus:border-accent"
             />
           )}
-          {target !== "custom" && <p className="mt-1.5 text-xs text-muted">Questions use this real hirist job&apos;s description and must-have skills.</p>}
+          {target !== "custom" && <p className="mt-1.5 text-xs text-muted">Questions use this real job&apos;s description and must-have skills.</p>}
 
           <div className="mt-5 flex flex-wrap items-center gap-6">
             <div>

@@ -1,9 +1,12 @@
+import { requireUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { callTool, listTools } from "@/lib/mcp";
 import { hasLlm, MODEL } from "@/lib/llm";
 import { hasVoice } from "@/lib/elevenlabs";
 
 export async function GET() {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   let mcp: { ok: boolean; tools?: number; error?: string };
   try {
     mcp = { ok: true, tools: (await listTools()).length };

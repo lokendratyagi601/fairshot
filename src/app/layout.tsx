@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "FairShot — know your odds before you apply",
-  description: "Real odds on every tech job, from real hirist data: fit, rank among actual applicants, reply rates and honest pay.",
+  description: "Real odds on every tech job, from live job-market data: fit, rank among actual applicants, reply rates and honest pay.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

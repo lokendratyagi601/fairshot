@@ -1,9 +1,12 @@
+import { requireUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { transcribe } from "@/lib/elevenlabs";
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
+  const user = await requireUser();
+  if (user instanceof Response) return user;
   try {
     const form = await req.formData();
     const audio = form.get("audio");

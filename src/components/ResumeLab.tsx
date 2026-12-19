@@ -72,7 +72,7 @@ export function ResumeLab({ profile, text, jobs, targetTitle }: { profile: Profi
           <div className="skeleton h-32 rounded-3xl" />
           <div className="skeleton h-36 rounded-3xl" />
         </div>
-        <p className="text-center text-xs text-muted md:col-span-2">Measuring structure, impact and language, and checking your skills against what your hirist matches ask for…</p>
+        <p className="text-center text-xs text-muted md:col-span-2">Measuring structure, impact and language, and checking your skills against what your job matches ask for…</p>
       </div>
     );
 
@@ -107,7 +107,7 @@ export function ResumeLab({ profile, text, jobs, targetTitle }: { profile: Profi
             </summary>
             <p className="mt-1 leading-relaxed">
               Structure, Impact and Language are measured from your text (sections, bullets with numbers, strong verbs). Market fit compares your skills with the most
-              requested skills across your real hirist matches. Content is an AI review. It measures writing quality and market alignment; it does not predict any ATS
+              requested skills across your real job matches. Content is an AI review. It measures writing quality and market alignment; it does not predict any ATS
               or recruiter decision.
             </p>
           </details>
@@ -116,7 +116,7 @@ export function ResumeLab({ profile, text, jobs, targetTitle }: { profile: Profi
         <div className="space-y-4">
           {/* Market skills */}
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="rounded-3xl border border-line bg-panel p-5">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">What your matches ask for · from {Math.min(20, jobs.length)} hirist jobs</p>
+            <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">What your matches ask for · from {Math.min(20, jobs.length)} live jobs</p>
             <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
               {a.market.map((m, i) => (
                 <div key={m.skill} className="flex items-center gap-2 text-sm">

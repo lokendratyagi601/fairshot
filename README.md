@@ -21,6 +21,9 @@ Job search today = send a PDF into a portal, then silence. You never know:
 | **1. Paste or upload résumé** (PDF, JPG, PNG, WebP; drag and drop) | A structured profile: skills, years, city, expected CTC | PDF text via `pdf-parse`, images transcribed by the vision model, then LLM extraction → skills normalised to hirist's exact skill names via `list_reference_data` |
 | **Voice (optional)** | 🎙 "Talk instead" of uploading a PDF, and ▶ listen to your verdict. Words appear **live** while you speak; stopping never submits. Hidden until `ELEVENLABS_API_KEY` is set | Browser SpeechRecognition (live preview) → ElevenLabs Scribe (final transcript) + TTS |
 | **AI mock interview** | Questions from the real job + your résumé, spoken by ElevenLabs. Record → Stop → review/edit → **Record more** (appends a new paragraph) → **Show my answers**. Scored on relevance, depth, clarity, communication, plus measured pace and filler words | `get_job` + LLM + ElevenLabs Scribe/TTS |
+| **Accounts** | Sign up (first/last name, +91 mobile, email, password), sign in, log out, My account, Edit profile. Sessions survive refresh; every API is protected | scrypt-hashed passwords, httpOnly session cookie (hashed server-side), JSON store in `.data/` |
+| **Saved résumés** | Upload → confirm → **Check my odds** (never automatic). Each analysed résumé is saved to your account; pick one later and **Move with this résumé** | per-user store, no re-upload or re-extraction |
+| **Apply + tracker** | **Apply** → note → **Applied ✓**, persisted per user, duplicates refused, listed under My applications | Honest: the job data has no employer apply link, so nothing is sent to employers; FairShot tracks it |
 | **Themes** | Light · Dark · Aurora, remembered across visits, no flash on load, reduced-motion aware | CSS variables + `data-theme` |
 | **2. Jobs that fit** | ~30 active jobs ranked by a 0–100 fit score, with the reasons | Several targeted `search_jobs` calls, scored with hirist's own `match_jobs_to_candidate` formula (skills 45 / exp 20 / location 15 / pay 12 / role 8) |
 | **3. Reality Check** (per job) | **Recruiter score**: how a recruiter's screen ranks you | `get_job` + hirist's `match_candidates_to_job` formula (skills 35 / must-haves 20 / exp 20 / location 13 / pay 12) |
@@ -82,6 +85,7 @@ node --env-file=.env.local scripts/check-integrations.mjs   # verifies Divyam + 
 | `DIVYAM_API_KEY` | for AI features | From console.preview.divyam.ai → API Keys |
 | `DIVYAM_BASE_URL` | no | Default `https://api.preview.divyam.ai/v1` |
 | `DIVYAM_MODEL` | no | Default `divyam-as/claude-opus-5-5` |
+| `FAIRSHOT_DATA_DIR` | no | Where the demo database lives (default `./.data`, git-ignored) |
 | `ELEVENLABS_API_KEY` | optional | Enables voice intake + spoken verdict |
 | `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL` | no | Defaults: a premade voice, `eleven_flash_v2_5`, `scribe_v1` |
 
@@ -112,6 +116,8 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelco
 | ElevenLabs TTS (`/api/voice/tts`) | ✅ 200, 330 KB MP3 in 1.9 s; ▶ Listen plays in Chrome with no console errors |
 | ElevenLabs STT (`/api/voice/stt`) | ✅ near-verbatim transcript in 1.7 s, then profile extraction (e.g. "Go" → Golang via aliases) |
 | Résumé upload (API + Chrome UI) | ✅ 2-page LibreOffice PDF, 3-page Chrome PDF, Ghostscript PDF and owner-encrypted PDF (~3 s) · ✅ JPG (~11 s, vision) · ✅ JPG renamed to .pdf detected by bytes · ✅ password-locked, scanned, corrupt, >8 MB and .docx files → specific messages · ✅ upload → profile → jobs → Reality Check end to end in the UI |
+| Accounts (UI + API) | ✅ field validation (letters stripped from mobile, must start 6–9, 10 digits; email format; password rules; mismatch) · ✅ duplicate email → 409 · ✅ wrong password → 401 · ✅ refresh keeps session · ✅ logout invalidates the token server-side (old cookie → 401) · ✅ all APIs 401 when signed out · ✅ no plaintext password on disk · ✅ second user can't read/delete the first user's résumé (404) |
+| Journey (Chrome) | ✅ sign up → Home → upload PDF → "uploaded and read ✓" with no auto-navigation → Check my odds → jobs → Apply → Applied ✓ (card + panel) → refresh → Move with this résumé → Applied ✓ still shown · ✅ JPG same flow · ✅ Edit profile persists · ✅ Light/Dark/Aurora on every tab · ✅ 390 px mobile width, no horizontal scroll · ✅ tab switch paints in 33–47 ms (dev build) · ✅ no "hirist" in visible text on any tab |
 | Bug fixed: upload "failed" | Root cause: live hirist jobs with `cities: null` crashed `/api/jobs` (500) right after a successful upload. Scoring is now null-safe; re-tested with a live result set that contains 2 null-city jobs |
 | Recording flow (Chrome, mic simulated with ElevenLabs-spoken audio) | ✅ live words during recording · ✅ Stop keeps text, no submit · ✅ Scribe replaces the live draft · ✅ Record more appends as a new paragraph · ✅ manual edits kept · ✅ only "Show my answers" submits (44-word answer evaluated) · ✅ mic denied → clear message. A real microphone wasn't tested by the developer agent |
 
@@ -122,6 +128,8 @@ Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 - The 🎙 mic flow was tested through the API with real speech audio. Browser recording itself was not automated (it needs a real microphone); try it once before the demo.
 - The phone-sized layout hasn't been visually verified. It uses responsive single-column breakpoints.
 
+- Demo authentication: no email/OTP verification, and the JSON store suits a single server (local or a VM). On serverless hosting (e.g. Vercel) the filesystem isn't persistent: swap `src/lib/store.ts` for a database before deploying there.
+- Apply is tracked in FairShot only. The job data has no employer application endpoint, so FairShot never claims an application reached an employer.
 - Live preview while speaking uses the browser's SpeechRecognition (Chrome / Edge / Safari; audio goes to the browser vendor's recogniser). In Firefox the words appear when you stop. The final text always comes from ElevenLabs Scribe.
 - Word (.docx) files aren't supported. Save as PDF.
 - Scanned (image-only) PDFs aren't OCR'd. Upload them as JPG/PNG instead, and the vision model reads them.

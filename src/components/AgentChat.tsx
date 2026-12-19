@@ -70,7 +70,7 @@ export function AgentChat({ profile, enabled }: { profile: Profile | null; enabl
         {turns.length === 0 && (
           <div className="space-y-2">
             <p className="text-sm text-muted">
-              Ask anything about the market. The agent picks from all 15 hirist MCP tools (even writes SQL) and shows its work.
+              Ask anything about the job market. The agent queries live data (it can even write SQL) and shows its work.
             </p>
             {SUGGESTIONS.map((s) => (
               <button
@@ -126,9 +126,9 @@ export function AgentChat({ profile, enabled }: { profile: Profile | null; enabl
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={!enabled}
-          placeholder={enabled ? "Ask hirist anything…" : "Add DIVYAM_API_KEY to enable the agent"}
+          placeholder={enabled ? "Ask about jobs, skills, pay…" : "Add DIVYAM_API_KEY to enable the agent"}
           className="flex-1 rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-50"
-          aria-label="Ask the hirist agent"
+          aria-label="Ask the FairShot agent"
         />
         <button disabled={!enabled || busy || !input.trim()} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent disabled:opacity-40">
           {busy ? "…" : "Ask"}
