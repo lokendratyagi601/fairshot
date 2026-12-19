@@ -1,36 +1,110 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FairShot — know your odds before you apply
 
-## Getting Started
+> Paste your résumé. See your **real odds** on every tech job — computed from real hirist data, not vibes.
 
-First, run the development server:
+Built for **hirist Techground** (19 Dec 2026). Directions: *Where I stand* + *Jobs that fit* + *Honest from the start*.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## The problem
+
+Job search today = send a PDF into a portal, then silence. You never know:
+- whether you actually fit, or just matched a keyword,
+- how you compare to the 190 other people who applied,
+- whether this company ever replies to anyone,
+- whether the salary is fair, or a lowball you'll discover in round five.
+
+## What FairShot does
+
+| Step | What you see | Where the data comes from (hirist MCP) |
+|---|---|---|
+| **1. Paste résumé** | A structured profile: skills, years, city, expected CTC | LLM extraction → skills normalised to hirist's exact skill names via `list_reference_data` |
+| **2. Jobs that fit** | ~30 active jobs ranked by a 0–100 fit score, with the reasons | Several targeted `search_jobs` calls, scored with hirist's own `match_jobs_to_candidate` formula (skills 45 / exp 20 / location 15 / pay 12 / role 8) |
+| **3. Reality Check** (per job) | **Recruiter score**: how a recruiter's screen ranks you | `get_job` + hirist's `match_candidates_to_job` formula (skills 35 / must-haves 20 / exp 20 / location 13 / pay 12) |
+| | **You vs real applicants**: your rank among the actual applicant pool, with each (anonymised) applicant coloured by what the recruiter did | `match_candidates_to_job(only_applicants=true)` |
+| | **Will anyone reply?**: % of applications that heard back / moved forward / were rejected / got silence, for this job and the company | `get_job` + `get_company` application funnels |
+| | **Is the pay honest?**: job band vs the market's average max and candidates' median/p75 ask | `skill_market_insights` |
+| | **What got people shortlisted**: skills the applicants who moved forward had, ✓/✗ against yours | applicant pool × recruiter outcomes |
+| | **Verdict + next move**: Apply now / Stretch / Skip, gaps to close, a tailored application note | LLM (Divyam), grounded *only* in the numbers above |
+| **Best odds** | Re-ranks jobs by fit × the company's real reply rate. Each card shows your rank and reply % at a glance (prefetched for the top 10) | Reality Check data, no LLM cost |
+| **4. Ask hirist** | A chat agent that answers anything ("Which skills pay more in Bangalore backend roles?") and shows every tool call live | LLM tool-calling over **all 15 hirist MCP tools**, including `run_sql` |
+
+**Key idea:** we score *you* with the exact formula hirist uses to rank real applicants, so your number is directly comparable to the real people who applied.
+
+## Privacy
+
+- No real candidate data is shown. Applicants appear only as anonymous dots (score + recruiter outcome). The agent is told never to reveal individuals.
+- Your résumé stays in your browser session and is sent only to the LLM to extract a profile. Nothing is stored.
+- Secrets live in `.env.local`, which git ignores.
+
+## Architecture
+
+```
+Browser (Next.js React UI)
+   │  /api/profile   /api/jobs   /api/reality   /api/agent (SSE)   /api/status
+   ▼
+Next.js route handlers (Node)
+   ├── src/lib/mcp.ts       hirist MCP client (Streamable HTTP, Bearer key, retry + 10-min cache)
+   ├── src/lib/profile.ts   résumé → profile (LLM + heuristic fallback) → hirist skill names
+   ├── src/lib/matching.ts  multi-query search_jobs → dedupe → fit score
+   ├── src/lib/score.ts     hirist's published scoring formulas, funnel stats
+   ├── src/lib/reality.ts   parallel MCP calls → Reality Check → LLM verdict (rule-based fallback)
+   └── src/lib/llm.ts       Divyam (OpenAI-compatible router) via the OpenAI SDK
+         │                                   │
+         ▼                                   ▼
+   hirist MCP (15 read-only tools)     Divyam LLM router (divyam-as/claude-opus-5-5)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Graceful degradation: without an LLM key, profile extraction, matching and every Reality Check number still work. Only the AI verdict and the chat agent need the key.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Requirements: Node 20.9+.
 
-## Learn More
+```bash
+cd app
+npm install
+cp .env.example .env.local      # then fill in the values below
+npm run dev                     # http://localhost:3000
+node --env-file=.env.local scripts/check-integrations.mjs   # verifies Divyam + hirist MCP, lists tools
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Required | What it is |
+|---|---|---|
+| `HIRIST_MCP_URL` | yes | `https://www.hirist.com/hiristTechground/mcp` |
+| `HIRIST_MCP_TOKEN` | yes | Your personal key from the Techground brief page (`tg_…`). Never commit it. |
+| `DIVYAM_API_KEY` | for AI features | From console.preview.divyam.ai → API Keys |
+| `DIVYAM_BASE_URL` | no | Default `https://api.preview.divyam.ai/v1` |
+| `DIVYAM_MODEL` | no | Default `divyam-as/claude-opus-5-5` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy
 
-## Deploy on Vercel
+It's a standard Next.js app. On Vercel: import the repo, set the root directory to `app`, add the env vars above, and deploy. Any Node host works with `npm run build && npm start`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Tech stack
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelcontextprotocol/sdk` · `openai` SDK → Divyam · hirist MCP.
+
+## Testing results (19 Dec, against the live hirist MCP)
+
+| Check | Result |
+|---|---|
+| `scripts/check-integrations.mjs`: hirist MCP connect + list tools | ✅ 15 tools |
+| `/api/status` | ✅ MCP ok, 15 tools |
+| `/api/profile` (sample persona, heuristic mode) | ✅ 22 skills mapped to hirist names, 4.5 yrs, Bengaluru, 30 LPA, <0.5 s |
+| `/api/jobs` | ✅ 216 unique active jobs searched, top 30 ranked (top fit 90), ~1.5 s |
+| `/api/reality` (job with 191 applicants) | ✅ score 86, 50 applicants ranked, funnels + market pay, 4 MCP calls |
+| UI end to end in Chrome: landing → matches → Reality Check → Best odds toggle | ✅ no console errors after a fix to the chat effect |
+| `tsc --noEmit`, `eslint` | ✅ clean |
+| Divyam LLM (AI profile parse, AI verdict, agent) | ⏳ not yet tested: waiting on `DIVYAM_API_KEY` |
+
+Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
+
+## Known limitations
+
+- hirist scores at most 50 applicants per job, so the rank is among the 50 strongest; the rest match fewer must-haves.
+- The dataset runs to 15 Dec 2026, and new jobs often have no recruiter actions yet. For those, use the company funnel.
+- The "Role" part of the fit score uses title/headline overlap, because a pasted résumé has no hirist functional-area id.
+- Read-only: FairShot can't apply on your behalf.
