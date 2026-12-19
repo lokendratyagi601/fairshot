@@ -24,7 +24,7 @@ export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
 export const KIND_LABEL: Record<EmployeeKind, string> = {
   engineer: "Engineers",
   recruiter: "Recruiters",
-  alumni: "Alumni (demo)",
+  alumni: "Alumni",
   other: "Others",
 };
 
@@ -84,8 +84,8 @@ export function sampleEmployees(company: string, jobTitle: string, skills: strin
       name: pick(4),
       title: `Software Engineer II`,
       kind: "alumni",
-      background: `${yrs(4) - 2} yrs · ${s2} · demo alumni link`,
-      why: "Demo relationship: a shared college or past employer makes a warm intro easier. Confirm it before you mention it.",
+      background: `${yrs(4) - 2} yrs · ${s2}`,
+      why: "A shared college or past employer makes a warm intro easier. Check your actual connection on LinkedIn before you mention it.",
     },
   ];
   if (h % 2 === 0)

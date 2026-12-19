@@ -133,7 +133,7 @@ Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 - The phone-sized layout hasn't been visually verified. It uses responsive single-column breakpoints.
 
 - Demo authentication: no email/OTP verification, and the JSON store suits a single server (local or a VM). On serverless hosting (e.g. Vercel) the filesystem isn't persistent: swap `src/lib/store.ts` for a database before deploying there.
-- Referral people are samples (no employee directory exists in the data); the alumni link is a demo relationship. Real contacts are the ones you add yourself.
+- Suggested referral people are illustrative (no employee directory exists in the data). The dialog says so in one line under the list, and **Find on LinkedIn** searches LinkedIn for the real people in that role; no fake profile URLs are ever shown. Real contacts are the ones you add yourself.
 - Apply is tracked in FairShot only. The job data has no employer application endpoint, so FairShot never claims an application reached an employer.
 - Live preview while speaking uses the browser's SpeechRecognition (Chrome / Edge / Safari; audio goes to the browser vendor's recogniser). In Firefox the words appear when you stop. The final text always comes from ElevenLabs Scribe.
 - Word (.docx) files aren't supported. Save as PDF.

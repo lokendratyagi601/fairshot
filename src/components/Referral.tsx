@@ -1,5 +1,5 @@
 "use client";
-import { Check, Copy, ExternalLink, Loader2, Plus, Search, Send, Sparkles } from "lucide-react";
+import { Check, Copy, ExternalLink, Info, Loader2, Plus, Search, Send, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { type Employee, type EmployeeKind, hueOf, initialsOf, KIND_LABEL, linkedinError, REFERRAL_STATUSES, type ReferralStatus } from "@/lib/referrals";
@@ -91,11 +91,6 @@ export function ReferralDialog({ jobId, profile, resumeText, onClose }: { jobId:
             </div>
           </div>
 
-          <p className="mt-3 text-[11px] text-muted">
-            <span className="rounded bg-warn/15 px-1.5 py-0.5 font-semibold text-warn">SAMPLE</span> profiles are demo data, not real employees. Their LinkedIn
-            button searches LinkedIn for that role at {data.job.company}. Add real people you know below.
-          </p>
-
           <ul className="mt-3 space-y-2">
             {shown.map((e) => (
               <EmployeeCard
@@ -112,6 +107,9 @@ export function ReferralDialog({ jobId, profile, resumeText, onClose }: { jobId:
             ))}
             {shown.length === 0 && <li className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">No one matches. Clear the search or filter.</li>}
           </ul>
+          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted/80">
+            <Info className="h-3 w-3 shrink-0" /> Suggested people are illustrative. Find on LinkedIn shows the real people in that role at {data.job.company}.
+          </p>
 
           {adding ? (
             <AddContact
@@ -195,13 +193,9 @@ function EmployeeCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <p className="truncate text-sm font-semibold">{e.name}</p>
-            {e.sample ? (
-              <span className="rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn" title="Demo data: not a real employee">
-                SAMPLE
-              </span>
-            ) : (
-              <span className="rounded bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold text-good" title="Added by you">
-                YOUR CONTACT
+            {!e.sample && (
+              <span className="rounded-full bg-good/15 px-2 py-0.5 text-[10px] font-semibold text-good" title="Added by you">
+                Your contact
               </span>
             )}
           </div>
@@ -240,7 +234,7 @@ function EmployeeCard({
           href={e.linkedin}
           target="_blank"
           rel="noopener noreferrer"
-          title={e.sample ? "Sample person: opens a LinkedIn people search for this role at the company" : "Open their LinkedIn profile"}
+          title={e.sample ? `Search LinkedIn for ${e.title} at ${e.company}` : "Open their LinkedIn profile"}
           className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-xs hover:border-accent"
         >
           <ExternalLink className="h-3.5 w-3.5" /> {e.sample ? "Find on LinkedIn" : "LinkedIn profile"}
