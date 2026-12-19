@@ -13,6 +13,22 @@ function getTopSkills() {
   return topSkills;
 }
 
+/** Common shorthand → hirist's exact skill names (verified against list_reference_data). */
+const ALIASES: Record<string, string> = {
+  go: "Golang",
+  "go lang": "Golang",
+  k8s: "Kubernetes",
+  js: "Javascript",
+  ts: "TypeScript",
+  postgres: "PostgreSQL",
+  gcp: "Google Cloud Platform",
+  "google cloud": "Google Cloud Platform",
+  react: "React.js",
+  reactjs: "React.js",
+  node: "Node.js",
+  nodejs: "Node.js",
+};
+
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Map free-form skill names onto hirist's exact skill vocabulary (MCP list_reference_data). */
@@ -21,7 +37,8 @@ export async function normaliseSkills(raw: string[], text: string): Promise<stri
   const byLower = new Map(vocab.map((v) => [v.skill.toLowerCase(), v.skill]));
   const out = new Set<string>();
   const unresolved: string[] = [];
-  for (const s of raw) {
+  for (const s0 of raw) {
+    const s = ALIASES[s0.toLowerCase().trim()] ?? s0;
     const hit = byLower.get(s.toLowerCase().trim());
     if (hit) out.add(hit);
     else unresolved.push(s.trim());

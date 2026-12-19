@@ -107,13 +107,15 @@ Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript · `@modelco
 | AI verdict | ✅ grounded in the numbers, ~12 s. Fixed: Divyam counts reasoning tokens toward `max_tokens`, so the budget was raised to 4000 (was truncating) |
 | Agent ("Which companies hiring for my stack actually reply?") | ✅ chose `describe_schema` + `run_sql` on its own and returned a reply-rate table, ~35–60 s |
 | Browser console during the full AI flow | ✅ no errors |
+| ElevenLabs TTS (`/api/voice/tts`) | ✅ 200, 330 KB MP3 in 1.9 s; ▶ Listen plays in Chrome with no console errors |
+| ElevenLabs STT (`/api/voice/stt`) | ✅ near-verbatim transcript in 1.7 s, then profile extraction (e.g. "Go" → Golang via aliases) |
 | Résumé upload: text PDF / JPG / scanned PDF / .docx | ✅ PDF ~6 s · ✅ JPG ~15 s (vision) · ✅ scanned PDF → clear "upload as JPG" message · ✅ unsupported type rejected |
 
 Re-run the checks: `node --env-file=.env.local scripts/check-integrations.mjs`
 
 ## Known limitations
 
-- Voice features are built but **not yet tested**: they're waiting on an ElevenLabs key.
+- The 🎙 mic flow was tested through the API with real speech audio. Browser recording itself was not automated (it needs a real microphone); try it once before the demo.
 - The phone-sized layout hasn't been visually verified. It uses responsive single-column breakpoints.
 
 - Scanned (image-only) PDFs aren't OCR'd. Upload them as JPG/PNG instead, and the vision model reads them.
